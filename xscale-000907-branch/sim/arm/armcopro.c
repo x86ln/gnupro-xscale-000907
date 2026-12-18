@@ -33,8 +33,6 @@ static unsigned NoCoPro4W (ARMul_State * state, unsigned, ARMword, ARMword *);
 \***************************************************************************/
 
 /* The XScale coprocessors.  */
-static ARMword read_cp14_reg (unsigned);
-static void write_cp14_reg (unsigned, ARMword);
 
 /* Coprocessor 15:
      System Control.  */
@@ -85,7 +83,7 @@ check_cp15_access (ARMul_State * state,
   if (state->Mode == USER26MODE || state->Mode == USER32MODE)
     return ARMul_CANT;
 
-  /* Opcode_1 should be zero.  */
+  /* Opcode_1should be zero.  */
   if (opcode_1 != 0)
     return ARMul_CANT;
   
@@ -198,11 +196,7 @@ check_cp15_access (ARMul_State * state,
 /* Store a value into one of coprocessor 15's registers.  */
 
 void
-write_cp15_reg (ARMul_State * state,
-		unsigned reg,
-		unsigned opcode_2,
-		unsigned CRm,
-		ARMword value)
+write_cp15_reg (ARMul_State * state, unsigned reg, unsigned opcode_2, unsigned CRm, ARMword value)
 {
   if (opcode_2)
     {
@@ -237,7 +231,7 @@ write_cp15_reg (ARMul_State * state,
 	  value &= 0x00003b87;
 	  value |= 0x00000078;
 
-          /* Change the endianness if necessary.  */
+          /* Change the endianness if necessary */
           if ((value & ARMul_CP15_R1_ENDIAN) !=
 	      (XScale_cp15_opcode_2_is_0_Regs [reg] & ARMul_CP15_R1_ENDIAN))
 	    {
@@ -282,8 +276,8 @@ write_cp15_reg (ARMul_State * state,
 	  break;
 
 	case 14: /* DBR0, DBR1, DBCON, IBCR0, IBCR1 */
-	  /* All bits can be written.  Which register
-	     is accessed is dependent upon CRm.  */
+	  /* All bits can be written.  Which register is accessed is
+	     dependent upon CRm.  */
 	  switch (CRm)
 	    {
 	    case 0: /* DBR0 */
@@ -435,8 +429,8 @@ XScale_cp15_read_reg (ARMul_State * state ATTRIBUTE_UNUSED,
 
 static unsigned
 XScale_cp15_write_reg (ARMul_State * state ATTRIBUTE_UNUSED,
-		       unsigned      reg,
-		       ARMword       value)
+		    unsigned      reg,
+		    ARMword       value)
 {
   /* FIXME: Not sure what to do about the alternative register set
      here.  For now default to just accessing CRm == 0 registers.  */
@@ -503,9 +497,8 @@ XScale_check_memacc (ARMul_State * state, ARMword * address, int store)
 }
 
 /* Set the XScale FSR and FAR registers.  */
-
 void
-XScale_set_fsr_far (ARMul_State * state, ARMword fsr, ARMword far)
+XScale_set_fsr_far(ARMul_State * state, ARMword fsr, ARMword far)
 {
   if ((read_cp14_reg (10) & (1UL << 31)) == 0)
     return;
@@ -515,7 +508,6 @@ XScale_set_fsr_far (ARMul_State * state, ARMword fsr, ARMword far)
 }
 
 /* Set the XScale debug `method of entry' if it is enabled.  */
-
 int
 XScale_debug_moe (ARMul_State * state, int moe)
 {
@@ -578,9 +570,9 @@ check_cp13_access (ARMul_State * state,
   if ((opcode_1 != 0) || (opcode_2 != 0))
     return ARMul_CANT;
   
-  /* Do not allow access to these register if bit
-     13 of coprocessor 15's register 15 is zero.  */
-  if (! CP_ACCESS_ALLOWED (13))
+  /* Do not allow access to these register if bit 13 of coprocessor
+     15's register 15 is zero.  */
+  if ((XScale_cp15_opcode_2_is_0_Regs[15] & (1 << 13)) == 0)
     return ARMul_CANT;
   
   /* Registers 0, 4 and 8 are defined when CRm == 0.
@@ -828,7 +820,7 @@ check_cp14_access (ARMul_State * state,
 
 /* Store a value into one of coprocessor 14's registers.  */
 
-static void
+void
 write_cp14_reg (unsigned reg, ARMword value)
 {
   switch (reg)
@@ -892,7 +884,7 @@ write_cp14_reg (unsigned reg, ARMword value)
 /* Return the value in a cp14 register.  Not a static function since
    it is used by the code to emulate the BKPT instruction in armemu.c.  */
 
-static ARMword
+ARMword
 read_cp14_reg (unsigned reg)
 {
   return XScale_cp14_Regs [reg];
@@ -989,6 +981,120 @@ XScale_cp14_write_reg
 {
   write_cp14_reg (reg, value);
   
+  return TRUE;
+}
+
+/* Here's ARMulator's MMU definition.  A few things to note:
+   1) it has eight registers, but only two are defined.
+   2) you can only access its registers with MCR and MRC.
+   3) MMU Register 0 (ID) returns 0x41440110
+   4) Register 1 only has 4 bits defined.  Bits 0 to 3 are unused, bit 4
+      controls 32/26 bit program space, bit 5 controls 32/26 bit data space,
+      bit 6 controls late abort timimg and bit 7 controls big/little endian.  */
+
+static ARMword MMUReg[8];
+
+static unsigned
+MMUInit (ARMul_State * state)
+{
+  MMUReg[1] = state->prog32Sig << 4 |
+    state->data32Sig << 5 | state->lateabtSig << 6 | state->bigendSig << 7;
+  
+  ARMul_ConsolePrint (state, ", MMU present");
+  
+  return TRUE;
+}
+
+static unsigned
+MMUMRC (ARMul_State * state ATTRIBUTE_UNUSED,
+	unsigned      type ATTRIBUTE_UNUSED,
+	ARMword       instr,
+	ARMword *     value)
+{
+  int reg = BITS (16, 19) & 7;
+
+  if (reg == 0)
+    *value = 0x41440110;
+  else
+    *value = MMUReg[reg];
+  
+  return ARMul_DONE;
+}
+
+static unsigned
+MMUMCR (ARMul_State * state,
+	unsigned      type ATTRIBUTE_UNUSED,
+	ARMword       instr,
+	ARMword       value)
+{
+  int reg = BITS (16, 19) & 7;
+
+  MMUReg[reg] = value;
+
+  if (reg == 1)
+    {
+      ARMword p,d,l,b;
+
+      p = state->prog32Sig;
+      d = state->data32Sig;
+      l = state->lateabtSig;
+      b = state->bigendSig;
+      
+      state->prog32Sig  = value >> 4 & 1;
+      state->data32Sig  = value >> 5 & 1;
+      state->lateabtSig = value >> 6 & 1;
+      state->bigendSig  = value >> 7 & 1;
+
+      if (   p != state->prog32Sig
+	  || d != state->data32Sig
+	  || l != state->lateabtSig
+	  || b != state->bigendSig)
+	/* Force ARMulator to notice these now.  */
+	state->Emulate = CHANGEMODE;
+    }
+
+  return ARMul_DONE;
+}
+
+static unsigned
+MMURead (ARMul_State * state ATTRIBUTE_UNUSED, unsigned reg, ARMword * value)
+{
+  if (reg == 0)
+    *value = 0x41440110;
+  else if (reg < 8)
+    *value = MMUReg[reg];
+  
+  return TRUE;
+}
+
+static unsigned
+MMUWrite (ARMul_State * state, unsigned reg, ARMword value)
+{
+  if (reg < 8)
+    MMUReg[reg] = value;
+
+  if (reg == 1)
+    {
+      ARMword p,d,l,b;
+
+      p = state->prog32Sig;
+      d = state->data32Sig;
+      l = state->lateabtSig;
+      b = state->bigendSig;
+      
+      state->prog32Sig  = value >> 4 & 1;
+      state->data32Sig  = value >> 5 & 1;
+      state->lateabtSig = value >> 6 & 1;
+      state->bigendSig  = value >> 7 & 1;
+      
+      if (   p != state->prog32Sig
+	  || d != state->data32Sig
+	  || l != state->lateabtSig
+	  || b != state->bigendSig)
+	/* Force ARMulator to notice these now.  */	
+	state->Emulate = CHANGEMODE;
+    }
+
   return TRUE;
 }
 
@@ -1204,6 +1310,9 @@ ARMul_CoProInit (ARMul_State * state)
 
   ARMul_CoProAttach (state, 5, NULL, NULL,
 		     NULL, NULL, ValMRC, ValMCR, IntCDP, NULL, NULL);
+
+  ARMul_CoProAttach (state, 15, MMUInit, NULL,
+		     NULL, NULL, MMUMRC, MMUMCR, NULL, MMURead, MMUWrite);
 
   ARMul_CoProAttach (state, 13, XScale_cp13_init, NULL,
 		     XScale_cp13_LDC, XScale_cp13_STC, XScale_cp13_MRC, XScale_cp13_MCR,

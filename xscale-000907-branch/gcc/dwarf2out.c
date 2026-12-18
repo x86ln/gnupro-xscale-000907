@@ -9788,9 +9788,6 @@ lookup_filename (file_name)
   file_table[file_table_in_use] = xstrdup (file_name);
   last_file_lookup_index = file_table_in_use++;
 
-  if (DWARF2_ASM_LINE_DEBUG_INFO)
-    fprintf (asm_out_file, "\t.file %u \"%s\"\n", last_file_lookup_index, file_name);
-
   return last_file_lookup_index;
 }
 
@@ -9809,10 +9806,19 @@ dwarf2out_line (filename, line)
 
       if (DWARF2_ASM_LINE_DEBUG_INFO)
 	{
-	  unsigned file_num = lookup_filename (filename);
+	  static const char *lastfile;
 
-	  /* Emit the .loc directive understood by GNU as.  */
-	  fprintf (asm_out_file, "\t.loc %d %d 0\n", file_num, line);
+	  /* Emit the .file and .loc directives understood by GNU as.  */
+	  if (lastfile == 0 || strcmp (filename, lastfile))
+	    {
+	      if (lastfile == 0)
+		ggc_add_string_root ((char **) &lastfile, 1);
+
+	      fprintf (asm_out_file, "\t.file 0 \"%s\"\n", filename);
+	      lastfile = filename;
+	    }
+
+	  fprintf (asm_out_file, "\t.loc 0 %d 0\n", line);
 
 	  /* Indicate that line number info exists.  */
 	  ++line_info_table_in_use;

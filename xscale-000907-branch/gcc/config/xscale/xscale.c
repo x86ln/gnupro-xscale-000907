@@ -572,8 +572,8 @@ arm_override_options ()
 
   if (TARGET_HARD_FLOAT && (tune_flags & FL_XSCALE))
     {
-      warning ("The XScale does not support hardware FP instructions.");
-      warning ("You will need to run this code on a system with an FP emulator.");
+      warning ("XScale does not support hardware FP instructions.");
+      target_flags |= ARM_FLAG_SOFT_FLOAT;
     }
 
   /* TARGET_BACKTRACE calls leaf_function_p, which causes a crash if done

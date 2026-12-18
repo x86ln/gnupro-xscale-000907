@@ -90,7 +90,7 @@ check_align (state, address, align)
      ARMword       address;
      int           align;
 {
-  if ((read_cp15_reg (1, 0, 0) & 2) && ((address & align) != 0))
+  if ((read_cp15_reg (1,0,0) & 2) && ((address & align) != 0))
     {
       ARMul_AbortExt (state, address, 3, ARMul_DataAbortV);
       return FALSE;
@@ -559,16 +559,19 @@ ARMul_Emulate26 (register ARMul_State * state)
 	      WriteR15Branch (state, dest);
 	      goto donext;
 	    }	  
-	  /* The PLD instruction is ignored in the sim.  Do not treat it
-	     as undefined.  */
-	  else if ((instr & 0xFC70F000) != 0xF450F000)
+	  else if ((instr & 0xFC70F000) == 0xF450F000)
 	    {
-	      /* UNDEFINED in v5, UNPREDICTABLE in v3, v4,
-		 non executed in v1, v2.  */
+	      /* The PLD instruction.  Ignored.  */
+	      goto donext;
+	    }
+	  else
+	    {
+	      /* UNDEFINED in v5, UNPREDICTABLE in v3, v4, non executed in v1, v2.  */
 	      ARMul_UndefInstr (state, instr);
 	    }
-	  goto donext;
-
+	    
+	  temp = FALSE;
+	  break;
 	case EQ:
 	  temp = ZFLAG;
 	  break;
@@ -616,18 +619,17 @@ ARMul_Emulate26 (register ARMul_State * state)
       /* Handle the Clock counter here.  */
       {
         ARMword cp14r0;
-	int ok;
 
-        ok = state->CPRead[14] (state, 0, &cp14r0);
+        state->CPRead[14] (state, 0, &cp14r0);
 
-	if (ok && (cp14r0 & ARMul_CP14_R0_ENABLE))
+        if (cp14r0 && ARMul_CP14_R0_ENABLE)
 	  {
 	    unsigned long newcycles, nowtime = ARMul_Time (state);
 
 	    newcycles = nowtime - state->LastTime;
 	    state->LastTime = nowtime;
 
-	    if (cp14r0 & ARMul_CP14_R0_CCD)
+	    if (cp14r0 && ARMul_CP14_R0_CCD)
 	      {
 		if (state->CP14R0_CCD == -1)
 		  state->CP14R0_CCD = newcycles;
@@ -654,10 +656,10 @@ ARMul_Emulate26 (register ARMul_State * state)
 		cp14r0 |= ARMul_CP14_R0_FLAG2;
 		(void) state->CPWrite[14] (state, 0, cp14r0);
 
-		ok = state->CPRead[14] (state, 1, & cp14r1);
+		cp14r1 = state->CPRead[14] (state, 1, 0);
 
 		/* coded like this for portability */
-		while (ok && newcycles)
+		while (newcycles)
 		  {
 		    if (cp14r1 == 0xffffffff)
 		      {
@@ -673,10 +675,8 @@ ARMul_Emulate26 (register ARMul_State * state)
 
 		if (do_int && (cp14r0 & ARMul_CP14_R0_INTEN2))
 		  {
-		    ARMword temp;
-
-		    if (state->CPRead[13] (state, 8, & temp)
-			&& (temp & ARMul_CP13_R8_PMUS))
+		    if (state->CPRead[13] (state, 8, 0)
+		      && ARMul_CP13_R8_PMUS)
 		      ARMul_Abort (state, ARMul_FIQV);
 		    else
 		      ARMul_Abort (state, ARMul_IRQV);
@@ -3240,28 +3240,20 @@ ARMul_Emulate26 (register ARMul_State * state)
 \***************************************************************************/
 
 	    case 0xc4:		/* MAR/MCRR.  */
-	      /* Reading from R15 is UNPREDICTABLE.  */
-	      if (BITS (12, 15) == 15 || BITS (16, 19) == 15)
+	      if (BITS (4, 7) != 0x00)
 		ARMul_UndefInstr (state, instr);
-	      /* The XScale only supports an opcode of 0.  */
-	      else if (BITS (4, 7) != 0x00)
-		ARMul_UndefInstr (state, instr);
-	      /* XScale only supports double word
-		 writes to the accumulators in CP0.  */
-	      else if (CPNum != 0x00)
-		ARMul_UndefInstr (state, instr);
-	      /* Is access to coprocessor 0 allowed ?  */
-	      else if (! CP_ACCESS_ALLOWED (CPNum))
-		ARMul_UndefInstr (state, instr);
-	      else if (BITS (0, 3) == 0x00)
+
+	      if (BITS (8, 11) != 0x00)
+		ARMul_UndefInstr (state, instr); /* Not CP0.  */
+
+	      /* XScale MAR insn.  Move two registers into accumulator.  */
+	      if (BITS (0, 3) == 0x00)
 		{
-		  /* XScale MAR insn.  Move two registers into accumulator.  */
 		  state->Accumulator = state->Reg[BITS (12, 15)];
 		  state->Accumulator += (ARMdword) state->Reg[BITS (16, 19)] << 32;
+		  break;
 		}
-	      else
-		/* Access to any other acc is UNPREDICATABLE.  */
-		ARMul_UndefInstr (state, instr);
+	      /* Access to any other acc is unpredicatable.  */
 	      break;
 
 	    case 0xc0:		/* Store , No WriteBack , Post Dec */
@@ -3269,32 +3261,23 @@ ARMul_Emulate26 (register ARMul_State * state)
 	      break;
 
 	    case 0xc5:		/* MRA/MRRC.  */
-	      /* Writes to R15 are UNPREDICATABLE.  */
-	      if (DESTReg == 15 || LHSReg == 15)
+	      if (BITS (4, 7) != 0x00)
 		ARMul_UndefInstr (state, instr);
-	      /* XScale only supports an opcode of 0.  */
-	      else if (BITS (4, 7) != 0x00)
-		ARMul_UndefInstr (state, instr);
-	      /* XScale only supports double word reads from CP0.  */
-	      else if (CPNum != 0x00)
-		ARMul_UndefInstr (state, instr);
-	      /* Is access to CP0 allowed ?  */
-	      else if (! CP_ACCESS_ALLOWED (CPNum))
-		ARMul_UndefInstr (state, instr);
+
+	      if (BITS (8, 11) != 0x00)
+		ARMul_UndefInstr (state, instr); /* Not CP0.  */
+
 	      /* XScale MRA insn.  Move accumulator into two registers.  */
-	      else if (BITS (0, 3) == 0x00)
+	      if (BITS (0, 3) == 0x00)
 		{
 		  ARMword t1 = (state->Accumulator >> 32) & 255;
-
 		  if (t1 & 128)
 		    t1 -= 256;
 		  state->Reg[BITS (12, 15)] = state->Accumulator;
 		  state->Reg[BITS (16, 19)] = t1;
 		  break;
 		}
-	      else
-		/* Access to any other acc is UNPREDICATABLE.  */
-		ARMul_UndefInstr (state, instr);
+	      /* Access to any other acc is unpredicatable.  */
 	      break;
 
 	    case 0xc1:		/* Load , No WriteBack , Post Dec */
@@ -3393,11 +3376,6 @@ ARMul_Emulate26 (register ARMul_State * state)
 \***************************************************************************/
 
 	    case 0xe2:
-	      if (! CP_ACCESS_ALLOWED (CPNum))
-		{
-		  ARMul_UndefInstr (state, instr);
-		  break;
-		}
 	      switch (BITS (18, 19))
 		{
 		case 0x0:

@@ -565,14 +565,10 @@ ARMul_LDC (ARMul_State * state, ARMword instr, ARMword address)
 
   UNDEF_LSCPCBaseWb;
   
-  if (! CP_ACCESS_ALLOWED (CPNum))
-    {
-      ARMul_UndefInstr (state, instr);
-      return;
-    }
-
   if (ADDREXCEPT (address))
-    INTERNALABORT (address);
+    {
+      INTERNALABORT (address);
+    }
 
   cpab = (state->LDC[CPNum]) (state, ARMul_FIRST, instr, 0);
   while (cpab == ARMul_BUSY)
@@ -586,7 +582,6 @@ ARMul_LDC (ARMul_State * state, ARMword instr, ARMword address)
       else
 	cpab = (state->LDC[CPNum]) (state, ARMul_BUSY, instr, 0);
     }
-
   if (cpab == ARMul_CANT)
     {
       CPTAKEABORT;
@@ -598,16 +593,16 @@ ARMul_LDC (ARMul_State * state, ARMword instr, ARMword address)
   if (BIT (21))
     LSBase = state->Base;
   cpab = (state->LDC[CPNum]) (state, ARMul_DATA, instr, data);
-
   while (cpab == ARMul_INC)
     {
       address += 4;
       data = ARMul_LoadWordN (state, address);
       cpab = (state->LDC[CPNum]) (state, ARMul_DATA, instr, data);
     }
-
   if (state->abortSig || state->Aborted)
-    TAKEABORT;
+    {
+      TAKEABORT;
+    }
 }
 
 /***************************************************************************\
@@ -625,14 +620,10 @@ ARMul_STC (ARMul_State * state, ARMword instr, ARMword address)
 
   UNDEF_LSCPCBaseWb;
   
-  if (! CP_ACCESS_ALLOWED (CPNum))
-    {
-      ARMul_UndefInstr (state, instr);
-      return;
-    }
-
   if (ADDREXCEPT (address) || VECTORACCESS (address))
-    INTERNALABORT (address);
+    {
+      INTERNALABORT (address);
+    }
 
   cpab = (state->STC[CPNum]) (state, ARMul_FIRST, instr, &data);
   while (cpab == ARMul_BUSY)
@@ -653,23 +644,25 @@ ARMul_STC (ARMul_State * state, ARMword instr, ARMword address)
     }
 #ifndef MODE32
   if (ADDREXCEPT (address) || VECTORACCESS (address))
-    INTERNALABORT (address);
+    {
+      INTERNALABORT (address);
+    }
 #endif
   BUSUSEDINCPCN;
   if (BIT (21))
     LSBase = state->Base;
   cpab = (state->STC[CPNum]) (state, ARMul_DATA, instr, &data);
   ARMul_StoreWordN (state, address, data);
-
   while (cpab == ARMul_INC)
     {
       address += 4;
       cpab = (state->STC[CPNum]) (state, ARMul_DATA, instr, &data);
       ARMul_StoreWordN (state, address, data);
     }
-
   if (state->abortSig || state->Aborted)
-    TAKEABORT;
+    {
+      TAKEABORT;
+    }
 }
 
 /***************************************************************************\
@@ -680,12 +673,6 @@ void
 ARMul_MCR (ARMul_State * state, ARMword instr, ARMword source)
 {
   unsigned cpab;
-
-  if (! CP_ACCESS_ALLOWED (CPNum))
-    {
-      ARMul_UndefInstr (state, instr);
-      return;
-    }
 
   cpab = (state->MCR[CPNum]) (state, ARMul_FIRST, instr, source);
   
@@ -721,12 +708,6 @@ ARMul_MRC (ARMul_State * state, ARMword instr)
   unsigned cpab;
   ARMword result = 0;
 
-  if (! CP_ACCESS_ALLOWED (CPNum))
-    {
-      ARMul_UndefInstr (state, instr);
-      return;
-    }
-
   cpab = (state->MRC[CPNum]) (state, ARMul_FIRST, instr, &result);
   while (cpab == ARMul_BUSY)
     {
@@ -761,17 +742,6 @@ void
 ARMul_CDP (ARMul_State * state, ARMword instr)
 {
   unsigned cpab;
-
-  if (! CP_ACCESS_ALLOWED (CPNum))
-    {
-      ARMul_UndefInstr (state, instr);
-      return;
-    }
-  if (! CP_ACCESS_ALLOWED (CPNum))
-    {
-      ARMul_UndefInstr (state, instr);
-      return;
-    }
 
   cpab = (state->CDP[CPNum]) (state, ARMul_FIRST, instr);
   while (cpab == ARMul_BUSY)

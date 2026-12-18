@@ -208,41 +208,25 @@ extern ARMword isize;
 #define ADDREXCEPT(address) (address > LEGALADDR && !state->data32Sig)
 #endif
 
-#define INTERNALABORT(address)			\
-  do						\
-    {						\
-      if (address < VECTORS) 			\
-	state->Aborted = ARMul_DataAbortV;	\
-      else					\
-	state->Aborted = ARMul_AddrExceptnV;	\
-    }						\
-  while (0)
+#define INTERNALABORT(address) if (address < VECTORS) \
+                                  state->Aborted = ARMul_DataAbortV ; \
+                               else \
+                                  state->Aborted = ARMul_AddrExceptnV ;
 
 #ifdef MODE32
 #define TAKEABORT ARMul_Abort(state,ARMul_DataAbortV)
 #else
-#define TAKEABORT					\
-  do							\
-    {							\
-      if (state->Aborted == ARMul_AddrExceptnV) 	\
-	ARMul_Abort (state, ARMul_AddrExceptnV);	\
-      else						\
-	ARMul_Abort (state, ARMul_DataAbortV);		\
-    }							\
-  while (0)
-
+#define TAKEABORT if (state->Aborted == ARMul_AddrExceptnV) \
+                     ARMul_Abort(state,ARMul_AddrExceptnV) ; \
+                  else \
+                     ARMul_Abort(state,ARMul_DataAbortV)
 #endif
-#define CPTAKEABORT					\
-  do							\
-    {							\
-      if (!state->Aborted) 				\
-	ARMul_Abort (state, ARMul_UndefinedInstrV);	\
-      else if (state->Aborted == ARMul_AddrExceptnV) 	\
-	ARMul_Abort (state, ARMul_AddrExceptnV);	\
-      else 						\
-	ARMul_Abort (state, ARMul_DataAbortV);		\
-    }							\
-  while (0)
+#define CPTAKEABORT if (!state->Aborted) \
+                       ARMul_Abort(state,ARMul_UndefinedInstrV) ; \
+                    else if (state->Aborted == ARMul_AddrExceptnV) \
+                       ARMul_Abort(state,ARMul_AddrExceptnV) ; \
+                    else \
+                       ARMul_Abort(state,ARMul_DataAbortV)
 
 
 /***************************************************************************\
@@ -349,16 +333,12 @@ extern ARMword isize;
 
 #define LSCOff (BITS(0,7) << 2)
 #define CPNum BITS(8,11)
-/* Determine if access to coprocessor CP is permitted.  */
-#define CP_ACCESS_ALLOWED(CP)                \
-    (((CP) >= 14) || (read_cp15_reg (15, 0, 1) & (1 << (CP))))
-
 
 /***************************************************************************\
 *                    Macro to rotate n right by b bits                      *
 \***************************************************************************/
 
-#define ROTATER(n,b) (((n) >> (b)) | ((n) << (32 - (b))))
+#define ROTATER(n,b) (((n)>>(b))|((n)<<(32-(b))))
 
 /***************************************************************************\
 *                 Macros to store results of instructions                   *
@@ -498,3 +478,5 @@ extern void     ARMul_CoProAttach (ARMul_State *, unsigned, ARMul_CPInits *, ARM
 				   ARMul_CDPs *, ARMul_CPReads *, ARMul_CPWrites *);
 extern void     ARMul_CoProDetach (ARMul_State *, unsigned);
 extern void     write_cp15_reg (ARMul_State *, unsigned, unsigned, unsigned, ARMword);
+extern void     write_cp14_reg (unsigned, ARMword);
+extern ARMword  read_cp14_reg  (unsigned);
