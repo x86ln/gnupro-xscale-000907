@@ -26,8 +26,6 @@ Boston, MA 02111-1307, USA. */
 
 #include "i386/cygwin.h"
 
-#define TARGET_EXECUTABLE_SUFFIX ".exe"
-
 /* Please keep changes to CPP_PREDEFINES in sync with i386/crtdll. The
    only difference between the two should be __MSVCRT__ needed to 
    distinguish MSVC from CRTDLL runtime in mingw headers. */

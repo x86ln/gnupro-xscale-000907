@@ -128,10 +128,9 @@ static Ulong     arm_compute_save_reg_mask	PROTO ((void));
 static int       is_FIQ_p 			PROTO ((void));
 static void      add_isr_funcn_name 		PROTO ((const char *));
 static int       is_isr_func_name 		PROTO ((const char *));
-static int       handle_interrupt_pragma	PROTO ((int (*)(void), void (*)(int)));
-static int       handle_align_pragma		PROTO ((int (*)(void), void (*)(int)));
-static int       handle_pack_pragma		PROTO ((int (*)(void), void (*)(int)));
-static int	 handle_section_pragma 		PROTO ((int (*)(void), void (*)(int)));
+static int       handle_interrupt_pragma	PROTO ((int (*)(void)));
+static int       handle_align_pragma		PROTO ((int (*)(void)));
+static int       handle_pack_pragma		PROTO ((int (*)(void)));
 static int       arm_isr_value 			PROTO ((tree));
 static int       is_call_insn			PROTO ((rtx));
 static int	 is_safe_after_call_insn 	PROTO ((rtx));
@@ -332,7 +331,6 @@ static struct processors all_architectures[] =
      implementations that support it, so we will leave it out for now.  */
   { "armv4t",    FL_CO_PROC |             FL_MODE32 | FL_FAST_MULT | FL_ARCH4 | FL_THUMB },
   { "armv5",     FL_CO_PROC |             FL_MODE32 | FL_FAST_MULT | FL_ARCH4 | FL_THUMB | FL_ARCH5 },
-  {"xscale",                              FL_MODE32 | FL_FAST_MULT | FL_ARCH4 | FL_THUMB | FL_ARCH5 | FL_LDSCHED | FL_STRONG | FL_XSCALE },
   { NULL, 0 }
 };
 
@@ -421,6 +419,7 @@ arm_override_options ()
 	{ TARGET_CPU_arm2,      "arm2" },
 	{ TARGET_CPU_arm6,      "arm6" },
 	{ TARGET_CPU_arm610,    "arm610" },
+	{ TARGET_CPU_arm710,	"arm710" },
 	{ TARGET_CPU_arm7m,     "arm7m" },
 	{ TARGET_CPU_arm7500fe, "arm7500fe" },
 	{ TARGET_CPU_arm7tdmi,  "arm7tdmi" },
@@ -572,8 +571,8 @@ arm_override_options ()
 
   if (TARGET_HARD_FLOAT && (tune_flags & FL_XSCALE))
     {
-      warning ("The XScale does not support hardware FP instructions.");
-      warning ("You will need to run this code on a system with an FP emulator.");
+      warning ("XScale does not support hardware FP instructions.");
+      target_flags |= ARM_FLAG_SOFT_FLOAT;
     }
 
   /* TARGET_BACKTRACE calls leaf_function_p, which causes a crash if done
@@ -1695,7 +1694,7 @@ is_isr_func_name (name)
   return 0;
 }
 
-/* Add an interrupt function name to the list.  */
+/* Add an inteerupt function name to the list.  */
 
 static void
 add_isr_func_name (name)
@@ -1732,13 +1731,12 @@ add_isr_func_name (name)
 }
 
 #define IS_WHITESPACE(c)  	((c) == ' ' || (c) == '\t')
-#define IS_EOL(c)	  	((c) == '\n' || (c) == '\r' || (c) == EOF)
+#define IS_EOL(c)	  	((c) == '\n' || (c) == '\r' || (c) ==	EOF)
 #define SKIP_WHITESPACE(c)	do { c = p_getc (); } while IS_WHITESPACE (c)
 
 static int
-handle_interrupt_pragma (p_getc, p_ungetc)
+handle_interrupt_pragma (p_getc)
      int (* p_getc) PROTO ((void));
-     void (* p_ungetc) PROTO ((int));
 {
   int c;
   int need_closing_paren = 0;
@@ -1748,7 +1746,6 @@ handle_interrupt_pragma (p_getc, p_ungetc)
   /* If no arguments follow just turn on the isr pragma unconditionally.  */
   if (IS_EOL (c))
     {
-      p_ungetc (c);
       arm_isr_pragma = 1;
       return 1;
     }
@@ -1800,27 +1797,23 @@ handle_interrupt_pragma (p_getc, p_ungetc)
 
   if (! IS_EOL (c))
     warning ("extraneous character '%c' at end of #pragma", c);
-  else
-    p_ungetc (c);
-    
+  
   return 1;
 }
 
 static int
-handle_align_pragma (p_getc, p_ungetc)
+handle_align_pragma (p_getc)
      int (* p_getc) PROTO ((void));
-     void (* p_ungetc) PROTO ((int));
 {
   int c;
   int new_align = -1;
   int need_closing_paren = 0;
-
+  
   SKIP_WHITESPACE (c);
 
   /* If no arguments follow just turn on default alignment.  */
   if (IS_EOL (c))
     {
-      p_ungetc (c);
       arm_structure_size_boundary = DEFAULT_STRUCTURE_SIZE_BOUNDARY;
       return 1;
     }
@@ -1858,8 +1851,7 @@ handle_align_pragma (p_getc, p_ungetc)
       break;
     }
 
-  /* If 'c' was consumed, skip it.  */
-  if (! IS_EOL (c) && new_align != -1)
+  if (! IS_EOL (c))
     SKIP_WHITESPACE (c);
 
   if (need_closing_paren)
@@ -1870,13 +1862,10 @@ handle_align_pragma (p_getc, p_ungetc)
 	SKIP_WHITESPACE (c);
     }
 
-  if (! IS_EOL (c))
-    warning ("Extraneous characters at end of #pragma align");
-  else
-    p_ungetc (c);
-  
   if (new_align == -1)
     warning ("Unrecognised value for #pragma align directive.");
+  else if (! IS_EOL (c))
+    warning ("Extraneous characters at end of #pragma align");
   else
     {
       arm_structure_size_boundary = new_align;
@@ -1887,15 +1876,9 @@ handle_align_pragma (p_getc, p_ungetc)
   return 0;
 }
 
-/* Note - unlike the SYSV version of the pragma, this version
-   affects the alignment of structures as well as the packing of
-   fields inside structures.  This is at the explicit request of
-   Intel.  */
-
 static int
-handle_pack_pragma (p_getc, p_ungetc)
+handle_pack_pragma (p_getc)
      int (* p_getc) PROTO ((void));
-     void (* p_ungetc) PROTO ((int));
 {
   int c;
   int new_pack = -1;
@@ -1908,7 +1891,6 @@ handle_pack_pragma (p_getc, p_ungetc)
   /* If no arguments follow just turn on default alignment.  */
   if (IS_EOL (c))
     {
-      p_ungetc (c);
       warning ("value expected after #pragma pack");
       return 0;
     }
@@ -1934,8 +1916,7 @@ handle_pack_pragma (p_getc, p_ungetc)
       c = p_getc ();
       if (c == '6')
 	new_pack = 16;
-      else if (IS_WHITESPACE (c) || IS_EOL (c)
-	       || (need_closing_paren && c == ')'))
+      else if (IS_WHITESPACE (c) || IS_EOL (c))
 	new_pack = 1;
       break;
 	
@@ -1947,8 +1928,7 @@ handle_pack_pragma (p_getc, p_ungetc)
       break;
     }
 
-  /* If 'c' was consumed, skip past it.  */
-  if (! IS_EOL (c) && new_pack != -1)
+  if (! IS_EOL (c))
     SKIP_WHITESPACE (c);
 
   if (need_closing_paren)
@@ -1959,25 +1939,17 @@ handle_pack_pragma (p_getc, p_ungetc)
 	SKIP_WHITESPACE (c);
     }
 
-  if (! IS_EOL (c))
-    warning ("Extraneous characters at end of #pragma pack");
-  else
-    p_ungetc (c);
-
   if (new_pack == -1)
     warning ("Unrecognised value for #pragma pack directive.");
+  else if (! IS_EOL (c))
+    warning ("Extraneous characters at end of #pragma pack");
   else
     {
       if (saved_alignment != previous_alignment)
 	saved_alignment = previous_alignment;
 
       maximum_field_alignment = new_pack * 8;
-      previous_alignment = new_pack;
-
-      if (new_pack < 4)
-	arm_structure_size_boundary = 8;
-      else 
-	arm_structure_size_boundary = 32;
+      previous_alignment = new_pack; 
       return 1;
     }
 
@@ -1987,9 +1959,8 @@ handle_pack_pragma (p_getc, p_ungetc)
 static const char * arm_pragma_section;
 
 static int
-handle_section_pragma (p_getc, p_ungetc)
+handle_section_pragma (p_getc)
      int (* p_getc) PROTO ((void));
-     void (* p_ungetc) PROTO ((int));
 {
   static char buff [100]; /* XXX */
   int c;
@@ -2001,7 +1972,6 @@ handle_section_pragma (p_getc, p_ungetc)
   /* If there is no argument, turn off section name postfixing.  */
   if (IS_EOL (c))
     {
-      p_ungetc (c);
       arm_pragma_section = NULL;
       return 1;
     }
@@ -2048,8 +2018,6 @@ handle_section_pragma (p_getc, p_ungetc)
   
   if (! IS_EOL (c))
     warning ("Extraneous text at end of #pragma section ignored.");
-  else
-    p_ungetc (c);
 
   return 1;
 }
@@ -2113,9 +2081,8 @@ arm_insert_attributes (node)
    all pragmas that the Intel compilers understand.  */
 
 int
-arm_process_pragma (p_getc, p_ungetc, pname)
+arm_process_pragma (p_getc, pname)
      int (*  p_getc) PROTO ((void));
-     void (* p_ungetc) PROTO ((int));
      char *  pname;
 {
   /* Should be pragma 'far' or equivalent for callx/balx here.  */
@@ -2126,24 +2093,23 @@ arm_process_pragma (p_getc, p_ungetc, pname)
     target_flags &= ~ARM_FLAG_LONG_CALLS;
   
   else if (strcmp (pname, "interrupt") == 0
-	   || strcmp (pname, "interrupt_handler") == 0
 	   || strcmp (pname, "isr") == 0)
-    return handle_interrupt_pragma (p_getc, p_ungetc);
+    return handle_interrupt_pragma (p_getc);
   
   else if (strcmp (pname, "nointerrupt") == 0)
     arm_isr_pragma = 0;
 
   else if (strcmp (pname, "align") == 0)
-    return handle_align_pragma (p_getc, p_ungetc);
+    return handle_align_pragma (p_getc);
   
   else if (strcmp (pname, "pack") == 0)
-    return handle_pack_pragma (p_getc, p_ungetc);
+    return handle_pack_pragma (p_getc);
   
   else if (strcmp (pname, "noalign") == 0)
     arm_structure_size_boundary = DEFAULT_STRUCTURE_SIZE_BOUNDARY;
 
   else if (strcmp (pname, "section") == 0)
-    return handle_section_pragma (p_getc, p_ungetc);
+    return handle_section_pragma (p_getc);
   
   else
     return 0;
@@ -7578,11 +7544,6 @@ arm_output_epilogue ()
       print_multi_reg (f, "ldmea\t%r", FP_REGNUM, live_regs_mask,
 		       TARGET_APCS_32 ? FALSE : TRUE);
       
-      if (arm_ISR_p ())
-	/* Interrupt handlers will have pushed the
-	   IP onto the stack, so restore it now.  */
-	print_multi_reg (f, "ldmea\t%r", SP_REGNUM, 1 << IP_REGNUM, FALSE);
-
       if (arm_ISR_p () == 1)
 	asm_fprintf (f, "\tsubs\t%r, %r, #4\n", PC_REGNUM, LR_REGNUM);
       else if (arm_ISR_p () == 2)
@@ -7814,167 +7775,6 @@ emit_sfm (base_reg, count)
   emit_insn (par);
 }
 
-/* Compute the distance from register FROM to register TO.
-   These can be the arg pointer (26), the soft frame pointer (25),
-   the stack pointer (13) or the hard frame pointer (11).
-   Typical stack layout looks like this:
-
-       old stack pointer -> |    |
-                             ----
-                            |    | \
-                            |    |   saved arguments for
-                            |    |   vararg functions
-			    |    | /
-                              --
-   hard FP & arg pointer -> |    | \
-                            |    |   stack
-                            |    |   frame
-                            |    | /
-                              --
-                            |    | \
-                            |    |   call saved
-                            |    |   registers
-      soft frame pointer -> |    | /
-                              --
-                            |    | \
-                            |    |   local
-                            |    |   variables
-                            |    | /
-                              --
-                            |    | \
-                            |    |   outgoing
-                            |    |   arguments
-   current stack pointer -> |    | /
-                              --
-
-  For a given funciton some or all of these stack compomnents
-  may not be needed, giving rise to the possibility of
-  eliminating some of the registers.
-
-  The values returned by this function must reflect the behaviour
-  of arm_expand_prologue() and arm_compute_save_reg_mask().
-
-  The sign of the number returned reflects the direction of stack
-  growth, so the values are positive for all eliminations except
-  from the soft frame pointer to the hard frame pointer.  */
-			    
-unsigned int
-arm_compute_initial_elimination_offset (from, to)
-     unsigned int from;
-     unsigned int to;
-{
-  unsigned int local_vars    = (get_frame_size () + 3) & ~3;
-  unsigned int outgoing_args = current_function_outgoing_args_size;
-  unsigned int stack_frame;
-  unsigned int call_saved_registers;
-
-  /* Volatile functions never return, so there is
-     no need to save call saved registers.  */
-  call_saved_registers = 0;
-  if (! arm_volatile_func ())
-    {
-      unsigned int reg;
-
-      for (reg = 0; reg <= 10; reg ++)
-	if (regs_ever_live[reg] && ! call_used_regs[reg])
-	  call_saved_registers += 4;
-
-      if (! TARGET_APCS_FRAME
-	  && ! frame_pointer_needed
-	  && regs_ever_live[HARD_FRAME_POINTER_REGNUM]
-	  && ! call_used_regs[HARD_FRAME_POINTER_REGNUM])
-	call_saved_registers += 4;
-
-      if (flag_pic && regs_ever_live[PIC_OFFSET_TABLE_REGNUM])
-	call_saved_registers += 4;
-
-      if (regs_ever_live[LR_REGNUM]
-	  /* If a stack frame is going to be created, the LR will
-	     be saved as part of that, so we do not need to allow
-	     for it here.  */
-	  && ! frame_pointer_needed)
-	call_saved_registers += 4;
-    }
-
-  /* The stack frame contains 4 registers - the old frame pointer,
-     the old stack pointer, the return address and PC of the start
-     of the function.  */
-  stack_frame = frame_pointer_needed ? 16 : 0;
-
-  /* FIXME: we should allow for saved floating point registers.  */
-
-  /* OK, now we have enough information to compute the distances.
-     There must be an entry in these switch tables for each pair
-     of registers in ELIMINABLE_REGS, even if some of the entries
-     seem to be redundant or useless.  */
-  switch (from)
-    {
-    case ARG_POINTER_REGNUM:
-      switch (to)
-	{
-	case THUMB_HARD_FRAME_POINTER_REGNUM:
-	  return 0;
-
-	case FRAME_POINTER_REGNUM:
-	  /* This is the reverse of the soft frame pointer
-	     to hard frame pointer elimination below.  */
-	  if (call_saved_registers == 0 && stack_frame == 0)
-	    return 0;
-	  return (call_saved_registers + stack_frame - 4);
-
-	case ARM_HARD_FRAME_POINTER_REGNUM:
-	  /* If there is no stack frame then the hard
-	     frame pointer and the arg pointer coincide.  */
-	  if (stack_frame == 0 && call_saved_registers != 0)
-	    return 0;
-	  /* FIXME:  Not sure about this.  Maybe we should always return 0 ?  */
-	  return (frame_pointer_needed
-		  && current_function_needs_context
-		  && ! current_function_anonymous_args) ? 4 : 0;
-
-	case STACK_POINTER_REGNUM:
-	  /* If nothing has been pushed on the stack at all
-	     then this will return -4.  This *is* correct!  */
-	  return call_saved_registers + stack_frame + local_vars + outgoing_args - 4;
-
-	default:
-	  abort ();
-	}
-      break;
-
-    case FRAME_POINTER_REGNUM:
-      switch (to)
-	{
-	case THUMB_HARD_FRAME_POINTER_REGNUM:
-	  return 0;
-
-	case ARM_HARD_FRAME_POINTER_REGNUM:
-	  /* The hard frame pointer points to the top entry in the
-	     stack frame.  The soft frame pointer to the bottom entry
-	     in the stack frame.  If there is no stack frame at all,
-	     then they are identical.  */
-	  if (call_saved_registers == 0 && stack_frame == 0)
-	    return 0;
-	  return - (call_saved_registers + stack_frame - 4);
-
-	case STACK_POINTER_REGNUM:
-	  return local_vars + outgoing_args;
-
-	default:
-	  abort ();
-	}
-      break;
-
-    default:
-      /* You cannot eliminate from the stack pointer.
-	 In theory you could eliminate from the hard frame
-	 pointer to the stack pointer, but this will never
-	 happen, since if a stack frame is not needed the
-	 hard frame pointer will never be used.  */
-      abort ();
-    }
-}
-
 void
 arm_expand_prologue ()
 {
@@ -7985,64 +7785,59 @@ arm_expand_prologue ()
   rtx            insn;
   rtx            ip_rtx;
   int            fp_offset = 0;
-  int            saved_pretend_args = 0;
-  unsigned int   args_to_push;
 
   /* Naked functions don't have prologues.  */
   if (arm_naked_function_p (current_function_decl))
     return;
 
-  /* Make a copy of c_f_p_a_s as we may need to modify it locally.  */
-  args_to_push = current_function_pretend_args_size;
-  
   live_regs_mask = arm_compute_save_reg_mask ();
-
-  /* Decide if we can eliminate the save of the link register onto
-     the stack.  We must save LR if we are creating a stack frame,
-     or if we use it inside the function.  */
-  if ((live_regs_mask & (1 << LR_REGNUM))
-      && ! current_function_args_size
-      && ! frame_pointer_needed)
+  
+  if (arm_ISR_p ())
     {
-      /* function_really_clobbers_lr() needs to check the insns
-	 in the function's body.  So we must call push_topmost_sequence
-	 to make sure that get_insns will return this insn chain.  */
-      push_topmost_sequence ();
-
-      if (! function_really_clobbers_lr ())
+      if (current_function_is_leaf)
 	{
+	  /* The IRQ support on the ARM will have already switched register
+	     banks for us, so we do not have to save the LR unless we are
+	     calling another function.  */
 	  cfun->machine->lr_save_eliminated = 1;
-	  live_regs_mask &= ~ (1 << LR_REGNUM);
+	}
+    }
+  else
+    {
+      if (! frame_pointer_needed
+	  && (live_regs_mask & (1 << LR_REGNUM))
+	  && ! current_function_args_size)
+	{
+	  push_topmost_sequence ();
+	  
+	  if (! function_really_clobbers_lr ())
+	    {
+	      cfun->machine->lr_save_eliminated = 1;
+	      live_regs_mask &= ~ (1 << LR_REGNUM);
+	    }
+	  
+	  pop_topmost_sequence ();
 	}
 
-      pop_topmost_sequence ();
+      if (live_regs_mask && optimize_size)
+	{
+	  /* If a DI mode load/store multiple is used, and the base register
+	     is r3, then r4 can become a live register without lr doing so.
+	     Since r4 is live, it will be pushed, and since a register is pushed,
+	     the epilogue code will have to pop it.  We can save an instruction
+	     in the epilogue by pushing LR as well, although this will be slower
+	     since it will involve additional memory accesses.  Hence only do
+	     this if optimising for space.  */
+	  live_regs_mask |= 1 << LR_REGNUM;
+	  cfun->machine->lr_save_eliminated = 0;
+	}
     }
-
-  if (live_regs_mask && optimize_size)
-    {
-      /* If a DI mode load/store multiple is used, and the base register
-	 is r3, then r4 can become a live register without lr doing so.
-	 Since r4 is live, it will be pushed, and since a register is pushed,
-	 the epilogue code will have to pop it.  We can save an instruction
-	 in the epilogue by pushing LR as well, although this will be slower
-	 since it will involve additional memory accesses.  Hence only do
-	 this if optimising for space.  */
-      live_regs_mask |= 1 << LR_REGNUM;
-      cfun->machine->lr_save_eliminated = 0;
-    }
-
+  
   ip_rtx = gen_rtx_REG (SImode, IP_REGNUM);
   
   if (frame_pointer_needed)
     {
-      if (arm_ISR_p ())
-	{
-	  /* Interrupt functions must not corrupt any registers.
-	     Creating a frame pointer however, corrupts the IP
-	     register, so we must push it first.  */
-	  emit_multi_reg_push (1 << IP_REGNUM);
-	}
-      else if (current_function_needs_context)
+      if (current_function_needs_context)
 	{
 	  /* The Static chain register is the same as the IP register
 	     used as a scratch register during stack frame creation.
@@ -8053,43 +7848,32 @@ arm_expand_prologue ()
 	       1. An unused argument register.
 	       2. A slot on the stack above the frame.  (This only
 	          works if the function is not a varargs function).
-	       3. Register r3, after pushing the argument registers
-	       onto the stack.  */
-
+		  
+	     If neither of these places is available, we abort (for now).  */
 	  if (regs_ever_live[3] == 0)
 	    {
 	      insn = gen_rtx_REG (SImode, 3);
 	      insn = gen_rtx_SET (SImode, insn, ip_rtx);
+	      
+	      emit_insn (insn);
 	    }
-	  else if (args_to_push == 0)
+	  else if (current_function_pretend_args_size == 0)
 	    {
 	      insn = gen_rtx_PRE_DEC (SImode, stack_pointer_rtx);
 	      insn = gen_rtx_MEM (SImode, insn);
 	      insn = gen_rtx_SET (VOIDmode, insn, ip_rtx);
 	      
+	      emit_insn (insn);
+
 	      fp_offset = 4;
 	    }
 	  else
-	    {
-	      /* Store the args on the stack.  */
-	      if (current_function_anonymous_args)
-		emit_multi_reg_push
-		  ((0xf0 >> (args_to_push / 4)) & 0xf);
-	      else
-		emit_insn
-		  (gen_addsi3 (stack_pointer_rtx, stack_pointer_rtx, 
-			       GEN_INT (- args_to_push)));
-
-	      saved_pretend_args = 1;
-	      fp_offset = args_to_push;
-	      args_to_push = 0;
-
-	      /* Now reuse r3 to preserve IP.  */
-	      insn = gen_rtx_REG (SImode, 3);
-	      insn = gen_rtx_SET (SImode, insn, ip_rtx);
-	    }
-
-	  emit_insn (insn);
+	    /* FIXME - the way to handle this situation is to allow
+	       the pretend args to be dumped onto the stack, then
+	       reuse r3 to save IP.  This would involve moving the
+	       copying os SP into IP until after the pretend args
+	       have been dumped, but this is not too hard.  */
+	    error ("Unable to find a temporary location for static chanin register");
 	}
 
       if (fp_offset)
@@ -8103,14 +7887,14 @@ arm_expand_prologue ()
       emit_insn (insn);
     }
 
-  if (args_to_push)
+  if (current_function_pretend_args_size)
     {
       if (current_function_anonymous_args)
-	emit_multi_reg_push ((0xf0 >> (args_to_push / 4))
+	emit_multi_reg_push ((0xf0 >> (current_function_pretend_args_size / 4))
 			     & 0xf);
       else
 	emit_insn (gen_addsi3 (stack_pointer_rtx, stack_pointer_rtx, 
-			       GEN_INT (- args_to_push)));
+			       GEN_INT (-current_function_pretend_args_size)));
     }
 
   if (live_regs_mask)
@@ -8158,20 +7942,19 @@ arm_expand_prologue ()
 
   if (frame_pointer_needed)
     {
-      insn = GEN_INT (-(4 + args_to_push + fp_offset));
+      insn = GEN_INT (-(4 + current_function_pretend_args_size + fp_offset));
 
       emit_insn (gen_addsi3 (hard_frame_pointer_rtx, ip_rtx, insn));
       
       if (current_function_needs_context)
 	{
 	  /* Recover the static chain register.  */
-	  if (regs_ever_live [3] == 0
-	      || saved_pretend_args)
+	  if (regs_ever_live [3] == 0)
 	    {
 	      insn = gen_rtx_REG (SImode, 3);
 	      insn = gen_rtx_SET (SImode, ip_rtx, insn);
 	    }
-	  else /* if (args_to_push == 0) */
+	  else /* if (current_function_pretend_args_size == 0) */
 	    {
 	      insn = gen_rtx_PLUS (SImode, hard_frame_pointer_rtx, GEN_INT (4));
 	      insn = gen_rtx_MEM (SImode, insn);
@@ -8296,36 +8079,7 @@ arm_expand_prologue ()
     /* END CYGNUS LOCAL */
     emit_insn (gen_blockage ());
 }
-
-/* Decide if a frame pointer is needed.  */
-
-int
-arm_frame_pointer_required ()
-{
-  /* If we might perform a computed goto we will need a frame pointer.  */
-  if (current_function_has_nonlocal_label)
-    return 1;
-
-  /* Using a frame pointer compilcate Thumb code, so we avoid it if possible.
-     Note creating Thumb stack frames does ot require a frame pointer, so
-     that is handled elsewhere.  */
-  if (TARGET_THUMB)
-    return 0;
-
-  /* If the user has requested stack frames we will need a frame pointer.  */
-  if (TARGET_APCS_FRAME)
-    return 1;
-
-  /* The APCS says that we can omit frames for leaf functions.  */
-  if (leaf_function_p ())
-    return 0;
-
-  /* We can also emit them for tail-call functions.  */
-  if (arm_can_tail_call_optimise ())
-    return 0;
-
-  return 1;
-}
+  
 
 /* If CODE is 'd', then the X is a condition operand and the instruction
    should only be executed if the condition is true.

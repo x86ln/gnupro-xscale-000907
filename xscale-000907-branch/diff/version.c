@@ -2,4 +2,4 @@
 
 #include <config.h>
 
-char const version_string[] = "2.7-xscale-010827";
+char const version_string[] = "2.7-xscale-010413";

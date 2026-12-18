@@ -43,13 +43,11 @@ Boston, MA 02111-1307, USA.  */
 #define TARGET_CPU_arm7tdmi	 0x0008
 #define TARGET_CPU_arm8		 0x0010
 #define TARGET_CPU_arm810	 0x0020
-#define TARGET_CPU_arm9		 0x0080
-#define TARGET_CPU_arm920	 0x0080
-#define TARGET_CPU_arm920t	 0x0080
-#define TARGET_CPU_arm9tdmi	 0x0080
 #define TARGET_CPU_strongarm	 0x0040
 #define TARGET_CPU_strongarm110  0x0040
 #define TARGET_CPU_strongarm1100 0x0040
+#define TARGET_CPU_arm9		 0x0080
+#define TARGET_CPU_arm9tdmi	 0x0080
 #define TARGET_CPU_xscale        0x0100
 /* Configure didn't specify.  */
 #define TARGET_CPU_generic	 0x8000
@@ -182,8 +180,6 @@ Unrecognized value in TARGET_CPU_DEFAULT.
 %{march=armv5t:-D__ARM_ARCH_5T__} \
 %{march=armv5e:-D__ARM_ARCH_5E__} \
 %{march=armv5te:-D__ARM_ARCH_5TE__} \
-%{march=xscale:-D__ARM_ARCH_5TE__} \
-%{march=xscale:-D__XSCALE__} \
 %{!march=*: \
  %{mcpu=arm2:-D__ARM_ARCH_2__} \
  %{mcpu=arm250:-D__ARM_ARCH_2__} \
@@ -1000,9 +996,16 @@ extern const char * structure_size_string;
 /* Value should be nonzero if functions must have frame pointers.
    Zero means the frame pointer need not be set up (and parms may be accessed
    via the stack pointer) in functions that seem suitable.  
-   If we have to have a frame pointer we might as well make use of it.  */
-#define FRAME_POINTER_REQUIRED	\
-  arm_frame_pointer_required ()
+   If we have to have a frame pointer we might as well make use of it.
+   APCS says that the frame pointer does not need to be pushed in leaf
+   functions, or simple tail call functions.  */
+/* CYGNUS LOCAL */
+#define FRAME_POINTER_REQUIRED								\
+  (TARGET_THUMB ? 0 :									\
+   (current_function_has_nonlocal_label 						\
+    || (TARGET_APCS_FRAME								\
+	&& (! leaf_function_p () && ! arm_can_tail_call_optimise ()))))
+/* END CYGNUS LOCAL */
 
 /* Return number of consecutive hard regs needed starting at reg REGNO
    to hold something of mode MODE.
@@ -1630,11 +1633,57 @@ typedef struct
 /* Define the offset between two registers, one to be eliminated, and the
    other its replacement, at the start of a routine.  */
 #define ARM_INITIAL_ELIMINATION_OFFSET(FROM, TO, OFFSET)		\
-  do									\
+{									\
+  int volatile_func = arm_volatile_func ();				\
+  if ((FROM) == ARG_POINTER_REGNUM && (TO) == HARD_FRAME_POINTER_REGNUM)\
     {									\
-      (OFFSET) = arm_compute_initial_elimination_offset (FROM, TO);	\
+      if (! current_function_needs_context || ! frame_pointer_needed)	\
+        (OFFSET) = 0;							\
+      else								\
+        (OFFSET) = 4;							\
     }									\
-  while (0)
+  else if ((FROM) == FRAME_POINTER_REGNUM				\
+	   && (TO) == STACK_POINTER_REGNUM)				\
+    (OFFSET) = current_function_outgoing_args_size			\
+		+ ROUND_UP (get_frame_size ());				\
+  else									\
+    {									\
+      int regno;							\
+      int offset = 12;							\
+      int saved_hard_reg = 0;						\
+									\
+      if (! volatile_func)						\
+        {								\
+          for (regno = 0; regno <= 10; regno++)				\
+	    if (regs_ever_live[regno] && ! call_used_regs[regno])	\
+	      saved_hard_reg = 1, offset += 4;				\
+	  if (! TARGET_APCS_FRAME					\
+	      && ! frame_pointer_needed					\
+	      && regs_ever_live[HARD_FRAME_POINTER_REGNUM]		\
+	      && ! call_used_regs[HARD_FRAME_POINTER_REGNUM])		\
+	    saved_hard_reg = 1, offset += 4;				\
+	  /* PIC register is a fixed reg, so call_used_regs set.  */	\
+	  if (flag_pic && regs_ever_live[PIC_OFFSET_TABLE_REGNUM])	\
+	    saved_hard_reg = 1, offset += 4;				\
+          for (regno = FIRST_ARM_FP_REGNUM;				\
+	       regno <= LAST_ARM_FP_REGNUM; regno++)			\
+	    if (regs_ever_live[regno] && ! call_used_regs[regno])	\
+	      offset += 12;						\
+	}								\
+      if ((FROM) == FRAME_POINTER_REGNUM)				\
+	(OFFSET) = - offset;						\
+      else								\
+	{								\
+	   if (! frame_pointer_needed)					\
+	     offset -= 16;						\
+	   if (! volatile_func						\
+	       && (regs_ever_live[LR_REGNUM] || saved_hard_reg))	\
+	     offset += 4;						\
+	   offset += current_function_outgoing_args_size;		\
+	   (OFFSET) = ROUND_UP (get_frame_size ()) + offset;		\
+         }								\
+    }									\
+}
 
 /* Note:  This macro must match the code in thumb_function_prologue().  */
 #define THUMB_INITIAL_ELIMINATION_OFFSET(FROM, TO, OFFSET)		\
@@ -1672,7 +1721,7 @@ typedef struct
 
 #define INITIAL_ELIMINATION_OFFSET(FROM, TO, OFFSET)			\
   if (TARGET_ARM)							\
-    ARM_INITIAL_ELIMINATION_OFFSET (FROM, TO, OFFSET);			\
+    ARM_INITIAL_ELIMINATION_OFFSET (FROM, TO, OFFSET)			\
   else									\
     THUMB_INITIAL_ELIMINATION_OFFSET (FROM, TO, OFFSET)
      
@@ -2417,7 +2466,7 @@ extern int making_const_table;
   (arm_comp_type_attributes (TYPE1, TYPE2))
 
 /* Handle pragmas for compatibility with Intel's compilers.  */
-#define HANDLE_PRAGMA(GET, UNGET, NAME) arm_process_pragma (GET, UNGET, NAME)
+#define HANDLE_PRAGMA(GET, UNGET, NAME) arm_process_pragma (GET, NAME)
 
 /* Some pragmas needs to insert attributes.  */
 #define INSERT_ATTRIBUTES(node, pattr, prefix_attr) \
@@ -2562,26 +2611,6 @@ extern int making_const_table;
       if (TARGET_POKE_FUNCTION_NAME)			\
         arm_poke_function_name (STREAM, NAME);		\
     }							\
-  while (0)
-
-/* For aliases of functions we use .thumb_set instead.  */
-#define ASM_OUTPUT_DEF_FROM_DECLS(FILE, DECL1, DECL2)		\
-  do						   		\
-    {								\
-      char * LABEL1 = XSTR (XEXP (DECL_RTL (decl), 0), 0);	\
-      char * LABEL2 = IDENTIFIER_POINTER (DECL2);		\
-								\
-      if (TARGET_THUMB && TREE_CODE (DECL1) == FUNCTION_DECL)	\
-	{							\
-	  fprintf (FILE, "\t.thumb_set ");			\
-	  assemble_name (FILE, LABEL1);			   	\
-	  fprintf (FILE, ",");			   		\
-	  assemble_name (FILE, LABEL2);		   		\
-	  fprintf (FILE, "\n");					\
-	}							\
-      else							\
-	ASM_OUTPUT_DEF (FILE, LABEL1, LABEL2);			\
-    }								\
   while (0)
 
 /* Target characters.  */

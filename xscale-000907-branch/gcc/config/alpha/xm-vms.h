@@ -89,5 +89,5 @@ extern void *alloca (size_t);
 extern char *alloca (unsigned int);
 #endif
 
-#define HOST_EXECUTABLE_SUFFIX ".exe"
-#define HOST_OBJECT_SUFFIX ".obj"
+#define OBJECT_SUFFIX ".obj"
+#define EXECUTABLE_SUFFIX ".exe"

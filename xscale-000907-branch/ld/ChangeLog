@@ -1,10 +1,3 @@
-2002-01-02  Nick Clifton  <nickc@cambridge.redhat.com>
-
-	* emultempl/armelf.em: Import changes to *_place_orphan() function
-	from devo in order to solve case 106874.
-	* ldlang.c: Ditto.
-	* ldlang.h: Ditto.
-
 2000-09-12  Nick Clifton  <nickc@redhat.com>
 
 	* ldexp.c (fold_name): Cath the case where the has table is NULL.

@@ -326,7 +326,6 @@ collect_expansion (pfile, buf, limit, nargs, arglist)
   /* Process the main body of the definition.  */
   while (p < limit)
     {
-      int is_hash = 0;
       int skipped_arg = 0;
       register U_CHAR c = *p++;
 
@@ -356,28 +355,11 @@ collect_expansion (pfile, buf, limit, nargs, arglist)
 		}
 	      break;
 
-	    case '%':
-	      /* Look for %: as an alias for #  */
-	      if (p >= limit || *p != ':')
-		break;
-	      p ++;
-	      
-	      /* Fall through.  */
-
 	    case '#':
 	      /* # is ordinary inside a string.  */
 	      if (expected_delimiter)
 		break;
-	      is_hash = 0;
-	      /* Look for %: as an alias for #  */
-	      if ((p + 1) < limit && *p == '%' && p[1] == ':')
-		{
-		  p ++;
-		  is_hash = 1;
-		}
-	      else if (p < limit && *p == '#')
-		is_hash = 1;
-	      if (is_hash) 
+	      if (p < limit && *p == '#')
 		{
 		  /* ##: concatenate preceding and following tokens.  */
 		  /* Take out the first #, discard preceding whitespace.  */
@@ -388,7 +370,6 @@ collect_expansion (pfile, buf, limit, nargs, arglist)
 		  p++;
 		  /* Discard following whitespace.  */
 		  SKIP_WHITE_SPACE (p);
-
 		  concat = p;
 		  if (p == limit)
 		    cpp_error (pfile, "`##' at end of macro definition");
@@ -526,12 +507,6 @@ collect_expansion (pfile, buf, limit, nargs, arglist)
 			register U_CHAR *p1 = p;
 			SKIP_WHITE_SPACE (p1);
 			if (p1 + 2 <= limit && p1[0] == '#' && p1[1] == '#')
-			  tpat->raw_after = 1;
-			if (p1 + 3 <= limit && p1[0] == '%' && p1[1] == ':' && p1[2] == '#')
-			  tpat->raw_after = 1;
-			if (p1 + 3 <= limit && p1[0] == '#' && p1[1] == '%' && p1[2] == ':')
-			  tpat->raw_after = 1;
-			if (p1 + 4 <= limit && p1[0] == '%' && p1[1] == ':' && p1[2] == '%' && p1[3] == ':')
 			  tpat->raw_after = 1;
 		      }
 		      lastp = exp_p;

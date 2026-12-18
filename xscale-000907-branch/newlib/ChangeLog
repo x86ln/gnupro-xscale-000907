@@ -1,28 +1,3 @@
-2002-01-26  Nick Clifton  <nickc@cambridge.redhat.com>
-
-	* libc/machine/xscale/memset.c: Special case handling for very
-	small lengths.
-
-2001-06-27  Nick Clifton  <nickc@cambridge.redhat.com>
-
-	* libc/include/machine/ieeefp.h (__IEEE_BYTES_LITTLE_ENDIAN):
-	Define fir little endian ARMs.
-
-	* libc/stdlib/mprec.h (Storeinc): Use little endian version if
-	__IEEE_BYTES_LITTLE_ENDIAN is defined.
-
-2001-05-26  Nick Clifton  <nickc@cambridge.redhat.com>
-
-	* libc/stdio/vfprintf.c (_vfprintfr): Handle corner case where
-	base prefix was not being emitted.
-
-2001-05-25  Nick Clifton  <nickc@cambridge.redhat.com>
-
-	* libc/machine/xscale/memcmp.c (memcmp): Fix bug when matched but
-	non word aligned poitners are provided with a count less than 5
-	but more than enough to push them over a word boundary.
-	Add comments explaining what each instruction is doing.
-
 2001-01-25  Nick Clifton  <nickc@redhat.com>
 
 	* libc/sys/arm/crt0.S (.LC30): Add second word to data block,

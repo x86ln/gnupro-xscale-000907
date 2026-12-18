@@ -3366,12 +3366,7 @@ start_decl (declarator, declspecs, initialized, attributes, prefix_attributes)
       default:
 	/* Don't allow initializations for incomplete types
 	   except for arrays which might be completed by the initialization.  */
-
-	/* This can happen if the array size is an undefined macro.  We already
-	   gave a warning, so we don't need another one.  */
-	if (TREE_TYPE (decl) == error_mark_node)
-	  initialized = 0;
-	else if (TYPE_SIZE (TREE_TYPE (decl)) != 0)
+	if (TYPE_SIZE (TREE_TYPE (decl)) != 0)
 	  {
 	    /* A complete type is ok if size is fixed.  */
 

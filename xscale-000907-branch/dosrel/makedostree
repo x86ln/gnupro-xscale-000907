@@ -21,7 +21,7 @@ srcdir=$5
 srcdemodir=$6
 multilib=$7
 
-RELEASE="xscale-010827"
+RELEASE="xscale-010413"
 
 objdir=`pwd`
 

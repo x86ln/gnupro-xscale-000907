@@ -1,18 +1,3 @@
-Wed Sep 19 14:35:35 PDT 2001  Brendan Conoboy  <blc@redhat.com>
-
-	* top.c: Change remote_timeout to 5
-
-2001-08-16  Nick Clifton  <nickc@cambridge.redhat.com>
-
-	* rdi-share/devsw.c: Include <time.h> to get definition of struct
-	tm.
-
-2001-05-11  Fernando Nasser  <fnasser@redhat.com>
-
-	* ser-unix.c (rate_to_code): Issue warning if baud rate is invalid.
-	(hardwire_setbaudrate): Set errno to EINVAl and return with error
-	if the conversion of the baud rate to code fails.
-
 2001-04-05  Fernando Nasser  <fnasser@redhat.com>
 
         * arm-tdep.c (thumb_skip_prologue): Add missing end-of-loop condition.

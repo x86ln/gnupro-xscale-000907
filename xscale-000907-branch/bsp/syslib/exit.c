@@ -1,6 +1,6 @@
 /* exit.c exit the application
  *
- * Copyright (c) 1998, 1999, 2000, 2001 Cygnus Support
+ * Copyright (c) 1998, 1999, 2000 Cygnus Support
  *
  * The authors hereby grant permission to use, copy, modify, distribute,
  * and license this software and its documentation for any purpose, provided
@@ -21,13 +21,6 @@
 void
 _exit(int stat)
 {
-    volatile int x;
-
-    while (1) {
-	/* This assignment is a no-op and simply adds
-	   another line to infinite loop so that GDB
-	   won't hang if the user tries to 'step'. */
-	x = 1;
+    while (1)
         _bsp_trap(SYS_exit, stat);
-    }
 }

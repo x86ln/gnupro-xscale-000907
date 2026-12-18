@@ -6,11 +6,16 @@
  * software.
  */
 
+/* -*-C-*-
+ *
+ * $Revision: 1.8 $
+ *     $Date: 2000/01/20 16:08:00 $
+ *
+ */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <fcntl.h>
-#include <time.h>
 
 #include "adp.h"
 #include "sys.h"

@@ -507,8 +507,8 @@ for machine in $build $host $target; do
 	alpha*-*-*)
 		cpu_type=alpha
 		;;
-	*arm*-*-*)
-		cpu_type=xscale
+	arm*-*-*)
+		cpu_type=arm
 		;;
 	c*-convex-*)
 		cpu_type=convex
@@ -744,15 +744,80 @@ changequote([,])dnl
 	arc-*-elf*)
 		extra_parts="crtinit.o crtfini.o"
 		;;
-	arm-*-coff*)
-		tm_file=xscale/coff.h
-		tmake_file=xscale/t-arm-coff
+	arm-*-coff* | armel-*-coff*)
+		tm_file=arm/coff.h
+		tmake_file=arm/t-bare
+		;;
+	arm-*-vxworks*)
+		tm_file=arm/vxarm.h
+		tmake_file=arm/t-bare
+		thread_file='vxworks'
+		;;
+changequote(,)dnl
+	arm-*-riscix1.[01]*)		# Acorn RISC machine (early versions)
+changequote([,])dnl
+		tm_file=arm/riscix1-1.h
+		use_collect2=yes
+		;;
+	arm-*-riscix*)			# Acorn RISC machine
+		if test x$gas = xyes
+		then
+		    tm_file=arm/rix-gas.h
+		else
+		    tm_file=arm/riscix.h
+		fi
+		xmake_file=arm/x-riscix
+		tmake_file=arm/t-riscix
+		use_collect2=yes
+		;;
+	arm-semi-aout | armel-semi-aout)
+		tm_file=arm/semi.h
+		tmake_file=arm/t-semi
+		;;
+	arm-semi-aof | armel-semi-aof)
+		tm_file=arm/semiaof.h
+		tmake_file=arm/t-semiaof
+		;;
+	arm*-*-netbsd*)
+		tm_file=arm/netbsd.h
+		tmake_file="t-netbsd arm/t-netbsd"
+       use_collect2=yes
+		;;
+	arm*-*-linux-gnuaout*)		# ARM GNU/Linux with a.out
+		cpu_type=arm
+		xmake_file=x-linux
+		tm_file=arm/linux-aout.h
+		tmake_file=arm/t-linux
+		gnu_ld=yes
+		;;
+	arm*-*-linux-gnuoldld*)		# ARM GNU/Linux with old ELF linker
+		xm_file=arm/xm-linux.h
+		xmake_file=x-linux
+		tm_file="arm/linux-oldld.h arm/linux-elf.h"
+		case $machine in
+		armv2*-*-*)
+			tm_file="arm/linux-elf26.h $tm_file"
+			;;
+		esac
+		tmake_file="t-linux arm/t-linux"
+		extra_parts="crtbegin.o crtbeginS.o crtend.o crtendS.o"
+		gnu_ld=yes
+		case x${enable_threads} in
+		x | xyes | xpthreads | xposix)
+			thread_file='posix'
+			;;
+		esac
 		;;
 	arm*-*-linux-gnu*)		# ARM GNU/Linux with ELF
-		xm_file="xscale/xm-xscale.h xm-linux.h"
+		xm_file=arm/xm-linux.h
 		xmake_file=x-linux
-		tm_file="xscale/linux-elf.h"
-		tmake_file="t-linux xscale/t-linux-elf"
+		tm_file="arm/linux-elf.h"
+		case $machine in
+		armv2*-*-*)
+			tm_file="arm/linux-elf26.h $tm_file"
+			;;
+		esac
+		tmake_file="t-linux arm/t-linux"
 		extra_parts="crtbegin.o crtbeginS.o crtend.o crtendS.o"
 		gnu_ld=yes
 		case x${enable_threads} in
@@ -762,44 +827,39 @@ changequote([,])dnl
 		esac
 		;;
 	arm*-*-uclinux*)		# ARM ucLinux
-		tm_file=xscale/uclinux-elf.h
-		tmake_file=xscale/t-linux-elf
+		tm_file=arm/uclinux-elf.h
+		tmake_file=arm/t-arm-elf
+		;;
+	arm*-*-aout)
+		tm_file=arm/aout.h
+		tmake_file=arm/t-bare
 		;;
         arm*-*-ecos-elf)
-		tm_file=xscale/ecos-elf.h
-		tmake_file=xscale/t-arm-elf
+		tm_file=arm/ecos-elf.h
+		tmake_file=arm/t-elf
 		;; 
 	arm*-*-elf)
-		tm_file=xscale/unknown-elf.h
-		tmake_file=xscale/t-arm-elf
+		tm_file=arm/unknown-elf.h
+		tmake_file=arm/t-arm-elf
 		;;
-	strongarm-*-elf*)
-		tm_file=xscale/strongarm-elf.h
-		tmake_file=xscale/t-strongarm-elf
+	arm*-*-conix*)
+		tm_file=arm/conix-elf.h
+		tmake_file=arm/t-arm-elf
 		;;
-	strongarm-*-coff*)
-		tm_file=xscale/strongarm-coff.h
-		tmake_file=xscale/t-strongarm-coff
+        arm*-*-oabi)
+		tm_file=arm/unknown-elf-oabi.h
+		tmake_file=arm/t-arm-elf
 		;;
-	xscale-*-elf)
-		tm_file=xscale/xscale-elf.h
-		tmake_file=xscale/t-xscale-elf
-		out_file=xscale/xscale.c
-		xm_file=xscale/xm-xscale.h
-		md_file=xscale/xscale.md
+	*arm-wince-pe | arm-*wince)
+		tm_file="arm/arm-wince-pe.h"
+		tmake_file="arm/t-wince-pe"
+		extra_objs=pe.o
+		fixincludes=Makefile.in # Headers are wierd, don't mess with
 		;;
-	xscale-*-coff)
-		tm_file=xscale/xscale-coff.h
-		tmake_file=xscale/t-xscale-coff
-		out_file=xscale/xscale.c
-		xm_file=xscale/xm-xscale.h
-		md_file=xscale/xscale.md
-		;;
-	thumb*-*-*)
-	{ echo "configure: error:
-*** The Thumb targets have been deprecated.  The equivalent
-*** ARM based toolchain can now generate Thumb instructions
-*** when the -mthumb switch is given to the compiler." 1>&2; exit 1; }
+	arm-*-pe*)
+		tm_file=arm/arm-pe.h
+		tmake_file=arm/t-pe
+		extra_objs=pe.o
 		;;
 	c1-convex-*)			# Convex C1
 		target_cpu_default=1
@@ -3493,12 +3553,115 @@ changequote([,])dnl
  		fi
 		float_format=sparc
 		;;
+        # CYGNUS LOCAL nickc/strongarm 
+	strongarm-*-elf*)
+		tm_file=arm/strongarm-elf.h
+		tmake_file=arm/t-strongarm-elf
+		out_file=arm/arm.c
+		xm_file=arm/xm-arm.h
+		md_file=arm/arm.md
+		tm_p_file=arm/arm-protos.h
+		;;
+	strongarm-*-coff*)
+		tm_file=arm/strongarm-coff.h
+		tmake_file=arm/t-strongarm-coff
+		out_file=arm/arm.c
+		xm_file=arm/xm-arm.h
+		md_file=arm/arm.md
+		tm_p_file=arm/arm-protos.h
+		;;
+	strongarm-*-pe)
+		tm_file=arm/strongarm-pe.h
+		tmake_file=arm/t-strongarm-pe
+		out_file=arm/arm.c
+		xm_file=arm/xm-arm.h
+		md_file=arm/arm.md
+		extra_objs=pe.o
+		tm_p_file=arm/arm-protos.h
+		;;
+	# END CYGNUS LOCAL
+	xscale-*-elf)
+		tm_file=xscale/xscale-elf.h
+		tmake_file=xscale/t-xscale-elf
+		out_file=xscale/xscale.c
+		xm_file=xscale/xm-xscale.h
+		md_file=xscale/xscale.md
+		;;
+	xscale-*-coff)
+		tm_file=xscale/xscale-coff.h
+		tmake_file=xscale/t-xscale-coff
+		out_file=xscale/xscale.c
+		xm_file=xscale/xm-xscale.h
+		md_file=xscale/xscale.md
+		;;
 # This hasn't been upgraded to GCC 2.
 #	tahoe-harris-*)			# Harris tahoe, using COFF.
 #		tm_file=tahoe/harris.h
 #		;;
 #	tahoe-*-bsd*)			# tahoe running BSD
 #		;;
+	thumb-*-coff* | thumbel-*-coff*)
+		tm_file=arm/tcoff.h
+		out_file=arm/thumb.c
+		xm_file=arm/xm-thumb.h
+		md_file=arm/thumb.md
+		tmake_file=arm/t-thumb
+		fixincludes=Makefile.in # There is nothing to fix
+		tm_p_file=arm/thumb-protos.h
+		;;
+	thumb-*-elf* | thumbel-*-elf*)
+		tm_file=arm/telf.h
+		out_file=arm/thumb.c
+		xm_file=arm/xm-thumb.h
+		md_file=arm/thumb.md
+		tmake_file=arm/t-thumb-elf
+		tm_p_file=arm/thumb-protos.h
+		;;
+        # CYGNUS LOCAL clm/arm-elf 
+	thumb*-*-oabi*)
+		tm_file=arm/telf-oabi.h
+		out_file=arm/thumb.c
+		xm_file=arm/xm-thumb.h
+		md_file=arm/thumb.md
+		tmake_file=arm/t-thumb-elf
+		fixincludes=Makefile.in # There is nothing to fix
+		tm_p_file=arm/thumb-protos.h
+		;;
+        # END CYGNUS LOCAL
+	thumb-*-linux-gnu*)
+		tm_file=arm/linux-telf.h
+		out_file=arm/thumb.c
+		xm_file=arm/xm-thumb.h
+		md_file=arm/thumb.md
+		tmake_file=arm/t-thumb-linux
+		tm_p_file=arm/thumb-protos.h
+		;;
+	thumb-*-uclinux*)
+		tm_file=arm/uclinux-telf.h
+		out_file=arm/thumb.c
+		md_file=arm/thumb.md
+		tmake_file=arm/t-thumb-linux
+		xm_file=arm/xm-thumb.h
+		tm_p_file=arm/thumb-protos.h
+		;;
+	thumb-wrs-vxworks)
+		tm_file=arm/tcoff.h
+		out_file=arm/thumb.c
+		xm_file=arm/xm-thumb.h
+		md_file=arm/thumb.md
+		tmake_file=arm/t-thumb
+		thread_file='vxworks'
+		tm_p_file=arm/thumb-protos.h
+		;;
+	thumb-*-pe)
+		tm_file=arm/tpe.h
+		out_file=arm/thumb.c
+		xm_file=arm/xm-thumb.h
+		md_file=arm/thumb.md
+		tmake_file=arm/t-pe-thumb
+		extra_objs=pe.o
+		tm_p_file=arm/thumb-protos.h
+		;;
 # This hasn't been upgraded to GCC 2.
 #	tron-*-*)
 #		cpu_type=gmicro
@@ -3578,6 +3741,11 @@ changequote([,])dnl
 		use_collect2=yes
 		;;
 	# CYGNUS LOCAL ports
+	arm-epoc-pe)
+		tm_file=arm/epoc-pe.h
+		tmake_file=arm/t-pe
+		extra_objs=pe.o
+		;;
 	d10v-*-*)
 		float_format=d10v
 		;;
@@ -3730,6 +3898,14 @@ changequote([,])dnl
 		tm_file="mips/elfl5000.h"
 		tmake_file=mips/t-vr5000
 		;;
+	thumb-epoc-pe)
+		tm_file=arm/t-epoc-pe.h
+		out_file=arm/thumb.c
+		xm_file=arm/xm-thumb.h
+		md_file=arm/thumb.md
+		tmake_file=arm/t-pe-thumb
+		extra_objs=pe.o
+		;;
 	# END CYGNUS LOCAL
 
 		# CYGNUS LOCAL raeburn/vr5400
@@ -3851,7 +4027,9 @@ changequote([,])dnl
 		target_cpu_default2=M68K_CPU_"`echo $machine | sed 's/-.*$//'`"
 		;;
 	# END CYGNUS LOCAL
-	strongarm*-*-* | arm*-*-* | xscale-*-*)
+	# CYGNUS LOCAL nickc/strongarm  [next line only - but there is no room for an END CY...]
+	strongarm*-*-* |     \
+	arm*-*-*)
 		case "x$with_cpu" in
 			x)
 				# The most generic
@@ -3861,12 +4039,9 @@ changequote([,])dnl
 			# Distinguish cores, and major variants
 			# arm7m doesn't exist, but D & I don't affect code
 changequote(,)dnl
-			xarm[2367] | xarm250 | xarm[67][01]0 \
-			| xarm7m | xarm7dm | xarm7dmi | xarm7tdmi \
-			| xarm7100 | xarm7500 | xarm7500fe \
-			| xarm8 | xarm810 \
-			| xarm9 | xarm920 | xarm920t | xarm9tdmi \
-			| xscale \
+			xarm[236789] | xarm250 | xarm[67][01]0 \
+			| xarm7m | xarm7dm | xarm7dmi | xarm[79]tdmi \
+			| xarm7100 | xarm7500 | xarm7500fe | xarm810 \
 			| xstrongarm | xstrongarm110 | xstrongarm1100)
 changequote([,])dnl
 				target_cpu_default2="TARGET_CPU_$with_cpu"

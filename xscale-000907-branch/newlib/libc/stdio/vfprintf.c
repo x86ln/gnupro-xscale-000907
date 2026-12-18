@@ -135,7 +135,7 @@ Supporting OS subroutines required: <<close>>, <<fstat>>, <<isatty>>,
 
 #if defined(LIBC_SCCS) && !defined(lint)
 /*static char *sccsid = "from: @(#)vfprintf.c	5.50 (Berkeley) 12/16/92";*/
-static char *rcsid = "$Id: vfprintf.c,v 1.29.22.1 2001/05/26 08:48:08 nickc Exp $";
+static char *rcsid = "$Id: vfprintf.c,v 1.29 2000/02/21 17:01:17 jjohnstn Exp $";
 #endif /* LIBC_SCCS and not lint */
 
 /*
@@ -736,13 +736,6 @@ number:			if ((dprec = prec) >= 0)
 					goto skipsize;
 				}
 			}
-			/* Handle this weird corner case:
-			     printf ("%#.0o",0);
-			   The octal prefix should be emitted, even though
-			   no octal digits are emitted.  */
-			else if (base == OCT && (flags & ALT))
-			  *--cp = '0';
-			
 			size = buf + BUF - cp;
 		skipsize:
 			break;

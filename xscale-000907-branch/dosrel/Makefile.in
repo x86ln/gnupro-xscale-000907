@@ -51,7 +51,7 @@ man9dir = $(mandir)/man9
 infodir = $(prefix)/info
 includedir = $(prefix)/include
 
-VERSION=2.2-xscale-010827
+VERSION=2.2-xscale-010413
 
 SHELL = /bin/sh
 

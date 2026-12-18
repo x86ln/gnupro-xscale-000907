@@ -1,5 +1,5 @@
 /* Definitions for XScale architectures systems using ELF
-   Copyright (C) 2000, 2001 Free Software Foundation, Inc.
+   Copyright (C) 2000 Free Software Foundation, Inc.
    Contributed by Catherine Moore <clm@cygnus.com>
 
 This file is part of GNU CC.
@@ -37,7 +37,5 @@ Boston, MA 02111-1307, USA.  */
 
 /* Handle #pragma weak and #pragma pack.  */
 #define HANDLE_SYSV_PRAGMA
-
-#define DWARF2_ASM_LINE_DEBUG_INFO 1
 
 #include "unknown-elf.h"

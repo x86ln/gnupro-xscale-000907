@@ -174,8 +174,6 @@ Boston, MA 02111-1307, USA.  */
 #define thread_prologue_and_epilogue_insns	thread_prolog_and_epilog_insns
 #endif
 
-#define HOST_EXECUTABLE_SUFFIX ".exe"
-#define HOST_OBJECT_SUFFIX ".obj"
 /* We need to avoid the library qsort routine, due to a serious bug
    in VAXCRTL.  (Sorting anything with size that's not a multiple of 4
    after having previously sorted something that was a multiple of 4

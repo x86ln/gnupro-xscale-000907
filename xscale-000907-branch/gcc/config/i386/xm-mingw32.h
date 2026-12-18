@@ -41,7 +41,7 @@ Boston, MA 02111-1307, USA. */
    like Cygwin does.  */
 #define HAVE_DOS_BASED_FILE_SYSTEM
 
-#define HOST_EXECUTABLE_SUFFIX ".exe"
+#define EXECUTABLE_SUFFIX ".exe"
 
-#undef  PATH_SEPARATOR
+#undef PATH_SEPARATOR
 #define PATH_SEPARATOR ';'

@@ -18,7 +18,7 @@ BOARD_INCDIR = $(top_srcdir)/include
 BOARD_ROM_STARTUP = 
 BOARD_ROM_SPECS   = 
 
-COMP_FLAGS= -L. -B./ -B${top_srcdir}/../../common/ -DHAVE_BSP_CLOCK
+COMP_FLAGS= -L. -B./ -B${top_srcdir}/../../common/
 LDFLAGS = $(COMP_FLAGS)
 AM_CFLAGS = $(LDFLAGS) -DNO_INIT_FUNCTION
 

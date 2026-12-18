@@ -22,7 +22,6 @@ proc dotest {} {
 
 # C54x alignment/addressing is different, so the listing looks different
 # float encoding is tested in c54x-specific tests
-# The ARM uses a different floating point format...
-if { ![istarget vax*-*-*] && ![istarget *c54x*-*-*] && ![istarget *arm*-*-*] && ![istarget xscale-*-*] } then {
+if { ![istarget vax*-*-*] && ![istarget *c54x*-*-*] } then {
     dotest
 }

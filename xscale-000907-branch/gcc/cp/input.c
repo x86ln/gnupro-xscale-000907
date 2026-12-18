@@ -102,9 +102,6 @@ free_input (inp)
   inp->str = 0;
   inp->length = 0;
   inp->next = free_inputs;
-#if !USE_CPPLIB
-  free (inp->filename);
-#endif
   free_inputs = inp;
 }
 
@@ -140,7 +137,7 @@ feed_input (str, len, file, line)
   inp->length = len;
   inp->offset = 0;
   inp->putback = putback;
-  inp->filename = xstrdup (input_filename);
+  inp->filename = input_filename;
   inp->lineno = lineno;
   putback.buffer = NULL;
   putback.buffer_size = 0;
@@ -150,7 +147,7 @@ feed_input (str, len, file, line)
   inp->input = save_pending_input ();
   input = inp;
   lineno = line;
-  input_filename = ggc_alloc_string (file,  -1);
+  input_filename = file;
 }
 
 extern int end_of_file;
@@ -164,7 +161,7 @@ end_input ()
   cpp_pop_buffer (&parse_in);
 #else
   putback = inp->putback;
-  input_filename = ggc_alloc_string (inp->filename, -1);
+  input_filename = inp->filename;
   lineno = inp->lineno;
 #endif
 

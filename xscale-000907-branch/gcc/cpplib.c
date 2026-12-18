@@ -495,8 +495,6 @@ copy_rest_of_line (pfile)
 	    {
 	      if (CPP_TRADITIONAL (pfile))
 		CPP_PUTS (pfile, "/**/", 4);
-	      else
-		CPP_PUTS (pfile, " ", 1);
 	      skip_block_comment (pfile);
 	      continue;
 	    }
@@ -2177,13 +2175,6 @@ skip_if_group (pfile)
 	  if (consider_directive_while_skipping (pfile, save_if_stack))
 	    break;
 	}
-      else if (c == '%' && PEEKC () == ':')
-	{
-	  GETC ();
-	  if (consider_directive_while_skipping (pfile, save_if_stack))
-	    break;
-	  CPP_PUTC (pfile, ':');
-	}
       else if (c == EOF)
 	return;	 /* Caller will issue error. */
 
@@ -2495,18 +2486,6 @@ cpp_get_token (pfile)
 	case '^':
 	  if (PEEKC () == '=')
 	    goto op2;
-	  if (c == '%' && PEEKC () == ':')
-	    {
-	      /* This is a %: alais for #
-		 Skip the ':' and then try parsing the directive.  */
-	      GETC ();
-
-	      if (handle_directive (pfile))
-		return CPP_DIRECTIVE;
-	      else
-		/* Restore the ':' and continue.  */
-		CPP_PUTC (pfile, ':');
-	    }
 	  goto randomchar;
 
 	case '-':

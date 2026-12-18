@@ -603,7 +603,7 @@ aoutarm_fix_pcrel_26 (abfd, reloc_entry, symbol, data, input_section,
   long target = bfd_get_32 (abfd, (bfd_byte *) data + addr);
   bfd_reloc_status_type flag = bfd_reloc_ok;
   
-  /* If this is an undefined symbol, return error.  */
+  /* If this is an undefined symbol, return error */
   if (symbol->section == &bfd_und_section
       && (symbol->flags & BSF_WEAK) == 0)
     return output_bfd ? bfd_reloc_continue : bfd_reloc_undefined;
@@ -615,7 +615,7 @@ aoutarm_fix_pcrel_26 (abfd, reloc_entry, symbol, data, input_section,
     return bfd_reloc_continue;
 
   relocation = (target & 0x00ffffff) << 2;
-  relocation = (relocation ^ 0x02000000) - 0x02000000; /* Sign extend.  */
+  relocation = (relocation ^ 0x02000000) - 0x02000000; /* Sign extend */
   relocation += symbol->value;
   relocation += symbol->section->output_section->vma;
   relocation += symbol->section->output_offset;
@@ -627,7 +627,7 @@ aoutarm_fix_pcrel_26 (abfd, reloc_entry, symbol, data, input_section,
   if (relocation & 3)
     return bfd_reloc_overflow;
 
-  /* Check for overflow.  */
+  /* Check for overflow */
   if (relocation & 0x02000000)
     {
       if ((relocation & ~ (bfd_vma) 0x03ffffff) != ~ (bfd_vma) 0x03ffffff)
@@ -1101,93 +1101,6 @@ static const insn16 t2a3_mov_insn   = 0x46fe;
 static const insn16 t2a4_bx_insn    = 0x4730;
 static const insn32 t2a5_pop_insn   = 0xe8bd4040;
 static const insn32 t2a6_bx_insn    = 0xe12fff1e;
-
-/* N_ONES produces N one bits, without overflowing machine arithmetic.  */
-#define N_ONES(n) (((((bfd_vma) 1 << ((n) - 1)) - 1) << 1) | 1)
-static bfd_reloc_status_type
-arm_coff_final_link_arm26
-  PARAMS ((bfd *, asection *, bfd_byte *, bfd_vma, bfd_vma, bfd_vma));
-
-/* This is pretty much a copy of what the default
-   _bfd_final_link_relocate and _bfd_relocate_contents
-   routines do to perform a relocation, but with special
-   processing for checking for overflow.  This is necessary
-   because the addend in the instruction in in words,
-   whereas the value computed here is in bytes.  */
-
-static bfd_reloc_status_type
-arm_coff_final_link_arm26 (input_bfd, input_section, contents, address,
-			   value, addend)
-     bfd *              input_bfd;
-     asection *         input_section;
-     bfd_byte *         contents;
-     bfd_vma            address;
-     bfd_vma            value;
-     bfd_vma            addend;
-{
-  bfd_vma    relocation;
-  bfd_byte * location;
-  bfd_vma    x;
-  boolean    overflow;
-  bfd_vma    addrmask;
-  bfd_vma    fieldmask;
-  bfd_vma    signmask;
-  bfd_vma    a;
-  bfd_vma    b;
-  bfd_vma    sum;
-	  
-  /* Sanity check the address.  */
-  if (address > input_section->_raw_size)
-    return bfd_reloc_outofrange;
-
-  relocation = value + addend;
-	  
-  relocation -= (input_section->output_section->vma
-		 + input_section->output_offset);
-
-  if (PCRELOFFSET)
-    relocation -= address;
-
-  location = contents + address;
-	  
-  /* Get the value we are going to relocate.  */
-  x = bfd_get_32 (input_bfd, location);
-
-  /* Check for overflow.  */
-  overflow  = false;
-  fieldmask = N_ONES (24);
-  addrmask  = N_ONES (bfd_arch_bits_per_address (input_bfd)) | fieldmask;
-
-  b = x & 0x00ffffff;
-
-  signmask = ~ (fieldmask >> 1);
-
-  if ((b & signmask) != 0)
-    /* Set all the bits above the sign bit.  */
-    b |= signmask;
-
-  a = relocation & addrmask;
-  b &= addrmask;
-  sum = (a >> 2) + b;
-
-  /* If any sign bits are set, all sign bits must be set.  That
-     is, SUM must be a valid negative address after shifting.  */
-  sum &= signmask;
-  if (sum != 0 && sum != ((addrmask >> 2) & signmask))
-    overflow = true;
-
-  /* Put RELOCATION in the right bits.  */
-  relocation >>= (bfd_vma) 2;
-
-  /* Add RELOCATION to the right bits of X.  */
-  x = ((x & ~ 0x00ffffff)
-       | (((x & 0x00ffffff) + relocation) & 0x00ffffff));
-
-  /* Put the relocated value back in the object file.  */
-  bfd_put_32 (input_bfd, x, location);
-
-  return overflow ? bfd_reloc_overflow : bfd_reloc_ok;
-}
 
 /* TODO:
      We should really create new local (static) symbols in destination
@@ -1774,22 +1687,10 @@ coff_arm_relocate_section (output_bfd, info, input_bfd, input_section,
 #endif
       else
 #endif /* THUMBEXTENSION */
-	{
-#if 0
-	  if (! info->relocateable
-	      && howto->type == ARM_26)
-	    rstat = arm_coff_final_link_arm26 (input_bfd, input_section,
-					       contents,
-					       rel->r_vaddr - input_section->vma,
-					       val, addend);
-	  else
-#endif
-	    rstat = _bfd_final_link_relocate (howto, input_bfd, input_section,
-					      contents,
-					      rel->r_vaddr - input_section->vma,
-					      val, addend);
-	}
-
+        rstat = _bfd_final_link_relocate (howto, input_bfd, input_section,
+                                          contents,
+                                          rel->r_vaddr - input_section->vma,
+                                          val, addend);
 #if 1 /* THUMBEXTENSION */
       /* FIXME: 
 	 Is this the best way to fix up thumb addresses? krk@cygnus.com

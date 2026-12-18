@@ -2073,11 +2073,6 @@ dbxout_symbol_location (decl, type, suffix, home)
 	{
 	  current_sym_addr = XEXP (home, 0);
 
-	  /* If the symbol is an address in the constant pool
-	     it can be referenced by a different symbol.  */
-	  if (CONSTANT_POOL_ADDRESS_P (current_sym_addr))
-	    current_sym_addr = get_pool_constant (current_sym_addr);
-  
 	  letter = decl_function_context (decl) ? 'V' : 'S';
 
 	  /* This should be the same condition as in assemble_variable, but

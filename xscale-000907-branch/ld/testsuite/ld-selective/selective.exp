@@ -132,16 +132,6 @@ if { ![ld_compile "$CC $cflags $cxxflags" $srcdir/$subdir/3.cc tmpdir/3.o]} {
 
 setup_xfail "v850*-*-elf"
 
-# The ARM compiler, in thumb mode, will generate a reference to the
-# libgcc.a provided function _call_via_r3, so we provide a stub for
-# it here.
-if [istarget *arm*-*-*] {
-  set ldflags "$ldflags --defsym _call_via_r3=0"
-}
-if [istarget xscale-*-*] {
-  set ldflags "$ldflags --defsym _call_via_r3=0"
-}
-
 if ![ld_simple_link $ld tmpdir/3.x "$ldflags tmpdir/3.o"] {
    fail $test4
 } else {
@@ -170,7 +160,6 @@ if { ![ld_compile "$CC $cflags $cxxflags" $srcdir/$subdir/4.cc tmpdir/4.o]} {
 }
 
 setup_xfail "*arm*-*-elf"
-setup_xfail "xscale-*-elf"
 
 if ![ld_simple_link $ld tmpdir/4.x "$ldflags tmpdir/4.o"] {
     fail $test5
@@ -202,7 +191,6 @@ if ![ld_simple_link $ld tmpdir/4.x "$ldflags tmpdir/4.o"] {
 
 setup_xfail "v850*-*-elf"
 setup_xfail "*arm*-*-elf"
-setup_xfail "xscale-*-elf"
 
 if { ![ld_compile "$CC $cflags $cxxflags" $srcdir/$subdir/5.cc tmpdir/5.o]} {
     unresolved $test6

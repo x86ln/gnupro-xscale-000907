@@ -127,17 +127,6 @@ rdata_section ()						\
     }								\
   while (0)
 
-#ifndef ASM_OUTPUT_ALIGNED_COMMON
-#define ASM_OUTPUT_ALIGNED_COMMON(STREAM, NAME, SIZE, ALIGN)	\
-  do								\
-    {								\
-      fprintf (STREAM, "\t.comm\t");				\
-      assemble_name (STREAM, NAME);				\
-      fprintf (STREAM, ", %d, %d\n", SIZE, ALIGN);		\
-    }								\
-  while (0)
-#endif
-     
 
 /* The ARM development system defines __main.  */
 #define NAME__MAIN "__gccmain"

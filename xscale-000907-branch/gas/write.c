@@ -527,11 +527,7 @@ cvt_frag_to_fill (headersP, sec, fragP)
       eh_frame_convert_frag (fragP);
       break;
 
-    case rs_dwarf2dbg:
-      dwarf2dbg_convert_frag (fragP);
-      break;
-
-   case rs_machine_dependent:
+    case rs_machine_dependent:
 #ifdef BFD_ASSEMBLER
       md_convert_frag (stdoutput, sec, fragP);
 #else
@@ -2155,10 +2151,6 @@ relax_segment (segment_frag_root, segment)
 	  address += eh_frame_estimate_size_before_relax (fragP);
 	  break;
 
-	case rs_dwarf2dbg:
-	  address += dwarf2dbg_estimate_size_before_relax (fragP);
-	  break;
-
 	default:
 	  BAD_CASE (fragP->fr_type);
 	  break;
@@ -2372,10 +2364,6 @@ relax_segment (segment_frag_root, segment)
 
 	      case rs_cfa:
 		growth = eh_frame_relax_frag (fragP);
-		break;
-
-	      case rs_dwarf2dbg:
-		growth = dwarf2dbg_relax_frag (fragP);
 		break;
 
 	      default:

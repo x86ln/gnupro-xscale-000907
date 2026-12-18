@@ -25,13 +25,12 @@ Boston, MA 02111-1307, USA.  */
 extern void   arm_override_options	PARAMS ((void));
 extern int    use_return_insn		PARAMS ((int));
 extern int    arm_regno_class 		PARAMS ((int));
-extern int    arm_process_pragma	PARAMS ((int (*)(void), void (*)(int), char *));
+extern int    arm_process_pragma	PARAMS ((int (*)(void), char *));
 extern void   arm_finalize_pic		PARAMS ((void));
 extern int    arm_volatile_func		PARAMS ((void));
 extern char * arm_output_epilogue	PARAMS ((void));
 extern void   output_func_epilogue	PARAMS ((int));
 extern void   arm_expand_prologue	PARAMS ((void));
-extern int    arm_frame_pointer_required PARAMS ((void));
 /* Used in arm.md, but defined in output.c.  */
 extern void   assemble_align		PARAMS ((int)); 
 /* CYGNUS LOCAL nickc */
@@ -39,7 +38,6 @@ extern int    arm_can_tail_call_optimise PARAMS ((void));
 /* END CYGNUS LOCAL */
 extern int    arm_ISR_p			PARAMS ((void));
 extern void   arm_reg_class_init        PARAMS ((void));
-extern unsigned int  arm_compute_initial_elimination_offset PARAMS ((unsigned int, unsigned int));
 
 #ifdef TREE_CODE
 extern int    arm_return_in_memory		PARAMS ((tree));

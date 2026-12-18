@@ -474,7 +474,6 @@ proc copy_executable { prog flags test1 test2 } {
 	setup_xfail "mips*-*-elf"
 
 	setup_xfail "*arm*-*-coff"
-	setup_xfail "xscale-*-coff"
 	setup_xfail "arm*-*-pe"
 	setup_xfail "thumb*-*-coff"
 	setup_xfail "thumb*-*-pe"

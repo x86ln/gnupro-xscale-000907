@@ -89,11 +89,11 @@ static const char * const known_suffixes[] =
   NULL
 };
 
-#ifndef TARGET_OBJECT_SUFFIX
+#ifndef OBJECT_SUFFIX
 # ifdef VMS
-#  define TARGET_OBJECT_SUFFIX ".obj"
+#  define OBJECT_SUFFIX ".obj"
 # else
-#  define TARGET_OBJECT_SUFFIX ".o"
+#  define OBJECT_SUFFIX ".o"
 # endif
 #endif
 
@@ -654,7 +654,7 @@ initialize_dependency_output (pfile)
 	    }
 
       /* Supply our own suffix.  */
-      strcpy (q, TARGET_OBJECT_SUFFIX);
+      strcpy (q, OBJECT_SUFFIX);
 
       deps_output (pfile, p, ':');
       deps_output (pfile, opts->in_fname, ' ');

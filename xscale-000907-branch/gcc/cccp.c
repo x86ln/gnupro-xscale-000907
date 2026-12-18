@@ -57,10 +57,10 @@ typedef unsigned char U_CHAR;
 #endif
 
 /* By default, the suffix for object files is ".o".  */
-#ifdef TARGET_OBJECT_SUFFIX
+#ifdef OBJECT_SUFFIX
 # define HAVE_OBJECT_SUFFIX
 #else
-# define TARGET_OBJECT_SUFFIX ".o"
+# define OBJECT_SUFFIX ".o"
 #endif
 
 /* VMS-specific definitions */
@@ -2066,7 +2066,7 @@ main (argc, argv)
 	q = p + (len - 4);
 
       /* Supply our own suffix.  */
-      strcpy (q, TARGET_OBJECT_SUFFIX);
+      strcpy (q, OBJECT_SUFFIX);
 
       deps_output (p, ':');
     }

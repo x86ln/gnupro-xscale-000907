@@ -682,8 +682,8 @@ find_a_file (pprefix, name)
   if (debug)
     fprintf (stderr, "Looking for '%s'\n", name);
   
-#ifdef HOST_EXECUTABLE_SUFFIX
-  len += strlen (HOST_EXECUTABLE_SUFFIX);
+#ifdef EXECUTABLE_SUFFIX
+  len += strlen (EXECUTABLE_SUFFIX);
 #endif
 
   temp = xmalloc (len);
@@ -706,14 +706,14 @@ find_a_file (pprefix, name)
 	  return temp;
 	}
 
-#ifdef HOST_EXECUTABLE_SUFFIX
-      /* Some systems have a suffix for executable files.
-	 So try appending that.  */
+#ifdef EXECUTABLE_SUFFIX
+	/* Some systems have a suffix for executable files.
+	   So try appending that.  */
       strcpy (temp, name);
-      strcat (temp, HOST_EXECUTABLE_SUFFIX);
+	strcat (temp, EXECUTABLE_SUFFIX);
 	
-      if (access (temp, X_OK) == 0)
-	return temp;
+	if (access (temp, X_OK) == 0)
+	  return temp;
 #endif
 
       if (debug)
@@ -732,10 +732,10 @@ find_a_file (pprefix, name)
 	    && access (temp, X_OK) == 0)
 	  return temp;
 
-#ifdef HOST_EXECUTABLE_SUFFIX
+#ifdef EXECUTABLE_SUFFIX
 	/* Some systems have a suffix for executable files.
 	   So try appending that.  */
-	strcat (temp, HOST_EXECUTABLE_SUFFIX);
+	strcat (temp, EXECUTABLE_SUFFIX);
 	
 	if (stat (temp, &st) >= 0
 	    && ! S_ISDIR (st.st_mode)

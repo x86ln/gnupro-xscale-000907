@@ -1,12 +1,3 @@
-2001-08-31  Nick Clifton  <nickc@cambridge.redhat.com>
-
-	* coff-arm.c (coff_arm_relocate_section): Suppress use of
-	arm_coff_final_link_arm26.
-
-2001-05-26  Nick Clifton  <nickc@cambridge.redhat.com>
-
-	* configure.in: Recognise --with-bsp/--without-bsp.
-
 2000-01-27  Christopher Faylor <cgf@redhat.com>
 
 	* Makefile.in (CC_FOR_TARGET): Add new winsup directory

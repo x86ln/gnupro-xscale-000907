@@ -5850,6 +5850,7 @@ output_line_info ()
     }
 
   /* Output the marker for the end of the line number info.  */
+  ASM_OUTPUT_LABEL (asm_out_file, ".LTEND");
   ASM_OUTPUT_DWARF_DATA1 (asm_out_file, 0);
   if (flag_debug_asm)
     fprintf (asm_out_file, "\t%s DW_LNE_end_sequence", ASM_COMMENT_START);
@@ -6044,8 +6045,6 @@ output_line_info ()
 	  fputc ('\n', asm_out_file);
 	}
     }
-  
-  ASM_OUTPUT_LABEL (asm_out_file, ".LTEND");
 }
 
 /* Given a pointer to a BLOCK node return non-zero if (and only if) the node
@@ -6484,12 +6483,6 @@ mem_loc_descriptor (rtl, mode)
  	 pool.  */
     case CONST:
     case SYMBOL_REF:
-      /* Alternatively, the symbol in the constant pool can be referenced
-	 by a different symbol.  */
-      if (GET_CODE (rtl) == SYMBOL_REF
-         && CONSTANT_POOL_ADDRESS_P (rtl))
-         rtl = get_pool_constant (rtl);
-
       mem_loc_result = new_loc_descr (DW_OP_addr, 0, 0);
       mem_loc_result->dw_loc_oprnd1.val_class = dw_val_class_addr;
       mem_loc_result->dw_loc_oprnd1.v.val_addr = addr_to_string (rtl);
@@ -9788,9 +9781,6 @@ lookup_filename (file_name)
   file_table[file_table_in_use] = xstrdup (file_name);
   last_file_lookup_index = file_table_in_use++;
 
-  if (DWARF2_ASM_LINE_DEBUG_INFO)
-    fprintf (asm_out_file, "\t.file %u \"%s\"\n", last_file_lookup_index, file_name);
-
   return last_file_lookup_index;
 }
 
@@ -9809,10 +9799,19 @@ dwarf2out_line (filename, line)
 
       if (DWARF2_ASM_LINE_DEBUG_INFO)
 	{
-	  unsigned file_num = lookup_filename (filename);
+	  static const char *lastfile;
 
-	  /* Emit the .loc directive understood by GNU as.  */
-	  fprintf (asm_out_file, "\t.loc %d %d 0\n", file_num, line);
+	  /* Emit the .file and .loc directives understood by GNU as.  */
+	  if (lastfile == 0 || strcmp (filename, lastfile))
+	    {
+	      if (lastfile == 0)
+		ggc_add_string_root ((char **) &lastfile, 1);
+
+	      fprintf (asm_out_file, "\t.file 0 \"%s\"\n", filename);
+	      lastfile = filename;
+	    }
+
+	  fprintf (asm_out_file, "\t.loc 0 %d 0\n", line);
 
 	  /* Indicate that line number info exists.  */
 	  ++line_info_table_in_use;
