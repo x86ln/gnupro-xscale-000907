@@ -1,0 +1,11 @@
+# Do not build libgcc1.
+LIBGCC1 =
+CROSS_LIBGCC1 =
+
+# There are system headers elsewhere, but these are the ones that
+# we are most likely to want to apply any fixes to.
+# ??? How do we set this only for native build?
+SYSTEM_HEADER_DIR=/boot/develop/headers/posix
+
+winnt.o: $(srcdir)/config/i386/winnt.c
+	$(CC) -c $(ALL_CFLAGS) $(ALL_CPPFLAGS) $(INCLUDES) $(srcdir)/config/i386/winnt.c

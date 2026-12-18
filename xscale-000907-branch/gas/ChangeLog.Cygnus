@@ -1,0 +1,496 @@
+2000-09-22  Nick Clifton  <nickc@redhat.com>
+
+	* config/tc-arm.c (s_force_thumb): Set
+	label_is_thumb_function_name in order to allow correct
+        compilation of the _call_via_rXX functions in libgcc.a in
+        Thumb mode.
+
+2000-07-01  Michael Hayes  <mhayes@cygnus.com>
+
+	* config/tc-arm.c (do_co_reg2c): Warn if r15 used with mrrc or mcrr.
+	
+2000-06-30  Michael Hayes  <mhayes@cygnus.com>
+
+	* config/tc-arm.c (insns): Add mcrr and mrrc.
+	(do_co_reg2c): New function to support mcrr and mrrc.
+
+2000-03-09  Nick Clifton  <nickc@cygnus.com>
+
+	* config/tc-arm.c (do_pld): Set PRE_INDEX bit when using immediate
+	offset addressing.
+
+2000-02-22  Catherine Moore  <clm@cygnus.com>
+
+	* config/tc-mips.c OPTION_M7000_HILO_FIX): Redefine.
+        (OPTION_NO_M7000_HILO_FIX): Redefine.
+
+2000-02-10  Nick Clifton  <nickc@cygnus.com>
+
+	* config/tc-mcore.c: Remove M340 sanitization.
+	* config/tc-mcore.h: Remove M340 sanitization.
+	
+2000-02-04  Nick Clifton  <nickc@cygnus.com>
+
+	* config/tc-arm.c (ARM_XSCALE): Include v5 extensions in allowed
+	instructions for XScale.
+	(do_ldrd): Include name of bad instruction.
+
+2000-02-04  Timothy Wall  <twall@cygnus.com>
+
+	* listing.c (print_lines): Revert incomplete listing modification
+	  change. 
+
+2000-02-01  Timothy Wall  <twall@cygnus.com>
+
+	* stabs.c (generate_asm_file): remove GNU C extension and use
+	  xmalloc instead for temporary char buffer.
+
+2000-01-25  Nick Clifton  <nickc@cygnus.com>
+
+	* as.c (perform_an_assembly_pass): Add a call to
+	gas_cgen_begin() if using cgen.
+
+	* cgen.c (gas_cgen_begin): New function: Perform any gas
+	specific cgen initialisation.  Currently used to initialise
+	the CGEN_FLAG_SIGNED_OVERFLOW_OK bit.
+
+	* cgen.h: Add prototype for gas_cgen_begin().
+
+2000-01-05  Michael Chastain  <chastain@cygnus.com>
+
+	* symbols.c (resolve_symbol_value): use OCTETS_PER_BYTE rather
+	than bfd_octets_per_byte.
+
+1999-12-30  Nick Clifton  <nickc@cygnus.com>
+
+	* Makefile.am: Add te-wince-pe.h dependency.
+	* Makefile.in: Regenerate.
+	* configure.in: Add arm-wince-pe target.
+	* configure: Regenerate.
+	* config/tc-arm.c: Add arm-wince-pe specific reloc generation
+	code, dependent upon defintion of TE_WINCE.
+	* config/te-wince-pe.h: New file: Define TE_WINCE.
+
+1999-12-02  Nick Clifton  <nickc@cygnus.com>
+
+	* config/tc-arm.c (DOUBLE_LOAD_FLAG): New instruction flag.
+	(ldr_flags): Add 'd' flag.
+	(str_flags): Add 'd' flag.
+	(insns): Move XScale instructions to the start. Add
+	patterns for MIAxx, and STRD instructions.
+	(do_pld): Add support for addressing mode 2 operand patterns.
+	(do_ldrl): Rename to 'do_ldrd'.  Pass through to do_ldst
+	unless it is a double word load/store instruction.
+
+1999-12-01  Nick Clifton  <nickc@cygnus.com>
+
+	* config/tc-arm.c (md_parse_option): Fix implementation of
+	-mthumbinterwork and -mxscale command line switches.
+
+Wed Nov 24 15:56:01 1999  Donald Lindsay  <dlindsay@hound.cygnus.com>
+
+	* config/tc-arm.c (do_blx, md_apply_fix3, tc_gen_reloc): removed
+ 	the commenting-out of the use of a new reloc (BFD_RELOC_ARM_PCREL_BLX)
+	now that it's been implemented in BFD.
+
+Mon Nov 15 18:04:56 1999  Donald Lindsay  <dlindsay@hound.cygnus.com>
+
+	* config/tc-arm.c (insns[],LONGEST_INST,tinsns[],do_smla,do_smlal,
+	do_smul,do_qadd,do_clz,do_lstc2,do_cdp2,do_co_reg2,do_t_bkpt,
+	do_branch25,do_blx,do_t_blx,do_bkpt): added to do XScale and 
+	El Segundo instructions.
+	(do_mia,do_mar,do_mra,do_pld,do_ldrl,do_co_reg): small 
+	improvements in error checking.
+	(md_apply_fix3,tc_gen_reloc,arm_force_relocation): new 
+	relocation BFD_RELOC_ARM_PCREL_BLX
+	(md_assemble): support for unconditional ARM instructions
+	(md_parse_option): support for -m[arm]v5e flag
+	
+CYGNUS LOCAL gavin
+1999-11-11  Gavin Romig-Koch  <gavin@cygnus.com>
+
+	* config/tc-mips.c (mips_ip): Remove 'float reg should be even'
+	warning for mips32.
+
+END CYGNUS LOCAL
+Wed Sep 22 09:38:52 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* as.h: Avoid ANSI-isms in error OCTETS_PER_BYTE check.
+	* cond.c (s_elseif): Avoid ANSI-isms.
+	* read.c (insert_line): Likewise.
+
+1999-09-13  Tim Wall <twall@tiac.net>
+
+	* read.c: subtract OCTETS_PER_BYTE_POWER from octet power
+	  passed to record_alignment.   This converts the power of two
+	  from octets to bytes.
+	* config/obj-coff.c: adjust alignment power from octets to bytes
+	* expr.c: removed incorrectly placed NUMBERS_WITH_SUFFIX
+	  conditional; we want octal radix when a zero prefix is
+	  encountered. 
+	* as.h: add OCTETS_PER_BYTE_POWER, since that's more useful
+	  when talking about alignments
+	* listing.c: adjust section address by OCTETS_PER_BYTE; rename
+	  several byte_xxx to octet_xxx for clarity.
+	* doc/c-tic54x.texi: NEW documentation for TIC54x port
+	* doc/Makefile.in/.am: add new documentation
+	* doc/as.texinfo: add tic54x options documentation
+	* doc/all.texinfo: add tic54x
+	* doc/internals.texi: add docs for TC_START_LABEL_WITHOUT_COLON
+	* config/tc-tic54x.h: set listing word size.  set
+	  OCTETS_PER_BYTE_POWER. 
+	* config/tc-tic54x.c: clean up operand parsing,  removed
+	  unused cmd-line options.  fix up blocking.  pack .space/.bes
+	  directives.  fix up .sect/.usect.  various
+	  alignment/allocation fixes.  math builtins fixes.
+	  (md_parse_option): allow different COFF version output, set
+	  addressing mode
+
+Thu Sep  9 15:57:03 1999  Jim Wilson  <wilson@cygnus.com>
+
+	* doc/as.texinfo: Add blank lines after @c in @menu.
+
+Wed Sep  8 01:24:38 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* config/tc-hppa.c (md_apply_fix): Fix masks for im10a and im11
+	fields.
+
+Mon Aug 30 02:05:28 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* configure.in (hppa-*-hpux11*): Build 64bit tools for "wide" aware
+	versions of hpux11.  Remove old --with-elf hack.
+	* configure: Rebuilt.
+
+1999-08-29  Doug Evans  <devans@casey.cygnus.com>
+
+	* config/tc-m32r.c (md_parse_option): Call as_bad instead of fprintf.
+
+1999-08-27  Nick Clifton  <nickc@cygnus.com>
+
+	* config/tc-arm.c: Add support for -mxscale command line
+	switch.
+
+Fri Aug 27 23:23:41 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* config/tc-hppa.c (pa_ip): Do not allow "dc" for 32bit add.
+	Similarly for "db" for 32bit subtract.
+
+	* config/tc-hppa.c (pa_ip): Add new case for PA2.0 borrow/overflow
+	completer on subtract instructions.
+
+1999-08-23  Tim Wall <twall@tiac.net>
+
+	* config/tc-tic54x.c: 23-bit relocations
+	* app.c: added KEEP_WHITE_AROUND_COLON to protect whitespace
+	  on either side of a colon.  tic54x (and other TI COFF
+	  targets) use colons to delimit forced substition of symbols
+	  added option DOUBLEBAR_PARALLEL to avoid stripping
+	  whitespace from parallel instructions.
+	* gasp.c: add empty argument for returned macro info
+	* input-scrub.c: skip macro/conditional nest checking if the
+	  sb says to do so.  This is used so that .if lines can
+	  contain symbols that get string-substituted (as opposed to
+	  symbols that are simply evaluated based on the symbol table).
+	  Make sure from_sb gets the same flag when the line
+	  substitution sb is added to it.
+	* read.h: add prototypes
+	* read.c: call macro_start/info/end to give greater access to
+ 	  macro processing status; insert_line() function makes it
+	  easy to do line-by-line substitution.
+	* sb.h: added field to indicate that the sb should not be
+	  checked as if it were an included macro
+	* sb.c: initialize no_macro_check field  
+	* doc/internal.texi: add docs for preprocessor options,
+	  md_macro_start/end/info 
+
+Fri Aug  6 09:56:07 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* config/tc-hppa.c: Kill some sanitized code, instead use cleaner
+	implementation from a net contributor.
+
+1999-07-31  Tim Wall <twall@cygnus.com>
+
+	General changes allow targets with other than one octet per
+	byte to be handled cleanly.
+
+	* Makefile.am: new tic54x target
+	* Makefile.in: regenerated
+	* as.h: Add default value for OCTETS_PER_BYTE
+	* cond.c: Add elseif handling (moved to config/tc-tic54x.c)
+	* config*: new tic54x target
+	* expr.c: allow numbers with suffixes (expanded)
+	  e.g. 0101010b, 757Q, 0F1ACH
+	* frags.c: adjust frag address w/OCTETS_PER_BYTE
+	* read.[ch]: extract generic portion of looping
+	* symbols.c: adjust frag address w/OCTETS_PER_BYTE
+	* config/obj-coff.c: use OCTETS_PER_BYTE to fix up
+	  frag address in coff_frob_symbol; needed to convert the frag
+	  address from an octet offset to a target byte offset.
+	* config/obj-coff.h: add TC_TIC54X handling
+	* config/tc-tic54x.[ch]: NEW tic54x assembly
+
+
+Fri Jul 30 02:42:57 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* config/tc-hppa.c (pa_ip, case '}'): Fix range check on immediate
+	value.  Fix insertion of value into instructions.
+
+Tue Jul  6 10:40:07 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* config/tc-hppa.c (md_apply_fix): Handle new PA2.0 formats.
+
+1999-06-30 Don Lindsay <dlindsay@cygnus.com>
+
+	* doc/c-arm.texi	- "-mxscale" until we know a marketing name
+	* config/tc-arm.c	- XScale instruction set support
+	
+Thu Jul  1 15:06:00 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* config/tc-hppa.c (pa_ip, case 'L'): Handle symbolic operands.
+	(pa_ip, case 'l'): Likewise.
+
+Mon Jun 28 09:54:12 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* configure.in (hpux11): If --with-elf, then default to ELF
+	objects instead of SOM.
+	* configure: Rebuilt.
+
+Tue Jun  1 13:31:59 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* config/tc-hppa.c (pa_ip, case 'h'): Correct after recent changes
+	to the opcode table.
+
+1999-05-27  Gavin Romig-Koch  <gavin@cygnus.com>
+
+	* config/tc-mips.c (md_begin): For "PE", refuse non-zero -G values.
+
+1999-05-27  DJ Delorie  <dj@cygnus.com>
+
+	* config/tc-mips.c (md_apply_fix): add BFD_RELOC_RVA
+
+Wed May 26 16:47:54 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* tc-hppa.c (pa_ip, case 'h'): Revamp slightly after opcode
+	table changes for disassembler work.
+
+1999-05-26  DJ Delorie  <dj@cygnus.com>
+
+	* configure: add em=pe for mips-pe, switch to coff objects
+	* config/obj-coff.h: add defines for sh-pe and mips-pe
+	* config/tc-mips.c: support pe-mips as coff
+	* config/tc-mips.h: ditto
+	
+1999-05-11  DJ Delorie  <dj@cygnus.com>
+	
+	* configure.in, configure: support sh-pe and mips-pe (Windows CE)
+	* config/obj-coff.h (TC_SH): ditto (sh-pe TARGET_FORMAT)
+	* config/tc-sh.c (md_begin): force little endian for Windows CE
+	(tc_crawl_symbol_chain): don't build if bfd-assembler
+	* config/tc-sh.h: fix alignment if Windows/CE
+
+Fri Apr  9 20:22:43 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* tc-hppa,c (pa_ip, case '\014'): New case for PA2.0 instructions.
+	(pa_ip, case '\015', case '\016'): Similarly
+
+Thu Mar 25 16:00:12 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* tc-hppa.c (pa_ip, case '\005'): New case for PA2.0 multimedia
+	instructions.
+	(pa_ip, case '\006', case '\007): Likewise.
+	(pa_ip, case '\010', case '\011): Likewise.
+	(pa_ip, case '\012', case '\013): Likewise.
+
+Wed Mar 24 14:11:10 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* tc-hppa.c (pa_ip, case '\002'): New case for PA2.0 completers.
+	(pa_ip, case '\003', case '\004'): Likewise.
+
+	* tc-hppa.c (pa_ip, case '\001'): New case for PA2.0 completers.
+	(pa_parse_nonneg_cmpib_cmpltr): New function.
+	(pa_parse_neg_cmpib_cmpltr): New function.
+
+	* tc-hppa.c (pa_ip, case '<'): Mask off bits from cmpltr which
+	are not needed.
+	(pa_ip, case '?'): Handle PA2.0 cmpb completers.
+	(pa_parse_nonneg_cmpsub_cmpltr): Handle PA2.0 completers.
+	(pa_parse_neg_cmpsub_cmpltr): Handle PA2.0 completers.
+
+Tue Mar 23 11:28:23 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* tc-hppa.c (pa_ip, case 'Q'): Handle PA2.0 completers.
+
+	* tc-hppa.c (pa_ip, case '}'): Correctly handle depd instructions.
+
+	* tc-hppa.c (pa_ip, case '+'): No longer "special".
+	(pa_ip, case '-'): New case for PA2.0 completers.
+
+Mon Mar 22 11:46:14 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* tc-hppa.c (pa_ip, case '}'): New case for PA2.0 operands.
+	(pa_ip, case '"'): New case for PA2.0 operands.
+
+	* tc-hppa.c (pa_ip, case '{'): New case for PA2.0 completers.
+
+	* tc-hppa.c (pa_ip, case '/'): New case for PA2.0 completers.
+	(pa_ip, case ']'):  New case for PA2.0 operands.
+
+	* tc-hppa.c (pa_ip, case '['): New case for PA2.0 operand.
+	(pa_ip, case '|', case '>'):  Handle doubleword completers.
+
+	* tc-hppa.c (pa_ip, case ';'): New case for PA2.0 operand.
+
+	* tc-hppa.c (pa_ip, case ':'): New case for PA2.0 completers.
+
+Fri Mar 19 10:15:57 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* tc-hppa.c (pa_ip, case '.'): New case for PA2.0 completers.
+	(pa_ip, case 'a'): Insert "doubleword" bit for "sub" instructions.
+
+	* tc-hppa.c (pa_ip, case '*'): New case for PA2.0 completers.
+
+Thu Mar 18 10:55:30 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* tc-hppa.c (pa_ip, case 'U'): Handle PA2.0 doubleword completers.
+	(pa_ip, case '%'): New case for PA2.0 completers.
+
+	* tc-hppa.c (pa_ip, case 'a'): Handle PA2.0 doubleword completers.
+	(pa_ip, case 'd'): Do not insert "doubleword" bit for addi
+	instructions.
+
+	* tc-hppa.c (pa_ip, case '&'): Handle PA2.0 doubleword completers.
+
+	* tc-hppa.c (pa_ip, case '$'): New case for PA2.0 addi instruction.
+
+	* tc-hppa.c (pa_parse_nonneg_add_cmpltr): Handle PA2.0
+	doubleword completers.
+	(pa_parse_neg_add_cmpltr): Likewise.
+
+Thu Mar 18 02:30:07 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* tc-hppa.c (pa_ip): Add new variable "doubleword".
+	(pa_ip, case 'd'): Handle PA2.0 doubleword completers.
+	(pa_ip, case '#'): New case for PA2.0 add instruction.
+
+1999-02-25  Doug Evans  <devans@casey.cygnus.com>
+
+	* config/tc-m32r.c (OPERAND_IS_COND_BIT): s/hw->type/hw_type/.
+	(first_writes_to_seconds_operands): Ditto.
+
+Fri Feb  5 19:25:50 1999  Doug Evans  <devans@canuck.cygnus.com>
+
+	* config/tc-m32r.c (assemble_two_insns): Always call fill_insn.
+
+1999-01-06  Doug Evans  <devans@casey.cygnus.com>
+
+	* config/tc-m32r.c (OPERAND_IS_COND_BIT): Add check for psw.
+
+Mon Apr 27 12:07:33 1998  Doug Evans  <devans@seba.cygnus.com>
+
+	* config/tc-m32r.c (assemble_parallel_insn): No need to try
+	non-relaxable variant any more.  Simplify test for nop insn.
+	(md_assemble): Only scan operands if m32rx.  Set orig_insn in case
+	scan of operands yields an insn different from original (e.g. a macro).
+	Fix call to can_make_parallel.
+
+Wed Apr 15 07:06:04 1998  Catherine Moore  <clm@cygnus.com>
+ 
+	* config/tc-mips.c (hilo_interlocks): Remove VR5400.
+ 
+Wed Feb 25 11:43:45 1998  Doug Evans  <devans@canuck.cygnus.com>
+
+	* config/tc-m32r.c (optimize): New static local.
+	(md_shortopts): Add -O.
+	(md_parse_option): Recognize it.
+	(md_show_usage): Document it.
+	(md_assemble): Don't try to combine insns in parallel if !optimize.
+
+Tue Feb 24 18:03:25 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* config/tc-m32r.c (first_writes_to_seconds_operands):
+	Reinitialise b_operands for each pass of the inner loop.
+
+Wed Feb 18 18:11:42 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* config/tc-m32r.c (first_writes_to_seconds_operands): Special
+	handling of updates to the condition bit as this is shadow by
+	several registers.
+
+Wed Feb 18 14:30:26 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* doc/c-m32r.texi (M32R-Opts): Add --Wp and --Wnp.
+
+	* doc/as.texinfo (Overview): Add --Wp and --Wnp.
+
+	* config/tc-m32r.c (md_longopts): Accept --Wp as an abbreviation
+	for --warn-explicit-parallel-conflicts and --Wnp as an
+	abbreviation for --no-warn-explicit-parallel-conflicts.
+	(assemble_parallel_insn): Use non-relaxable versions of branch
+	instructions. 
+
+Wed Feb 18 11:00:18 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* app.c: Parse || as a seperator between assembler statements.
+
+Mon Feb 16 12:28:40 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* config/tc-m32r.c (md_assemble): Only parallelise instructions
+	when m32rx target is enabled and the instructions are not
+	relaxable. 
+
+Fri Feb 13 14:42:16 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* config/tc-m32r.c (first_writes_to_seconds_operands): Do not
+	bother checking insn which have no operands.
+
+Fri Feb 13 09:57:11 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* config/tc-m32r.c (first_writes_to_seconds_operands): New
+	function.  Replaces get_src_reg(), check_for_side_effects(),
+	reads_from_src_reg().  Uses new insn operand features of cgen.
+	(writes_to_pc): New function., but with new code suppressed for now.
+	(md_assemble): Call first_writes_to_seconds_operands().
+
+Wed Feb 11 10:32:28 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* doc/c-m32r.texi: Document warning and error messages.  Add
+	descriptions of --warn-explicit-parallel-conflicts.
+
+	* doc/as.texinfo: Add more m32rx command line options.
+
+Mon Feb  9 16:23:11 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* config/tc-m32r.c (get_src_reg): Use m32r_cgen_get_operand()
+	rather than parsing syntax string manually.
+	(assemble_parallel_insn): Check for both forms of parallel
+	conflict. 
+
+Thu Jan 29 13:36:29 1998  Doug Evans  <devans@canuck.cygnus.com>
+
+	* config/tc-m32r.c (allow_m32rx): Must compile with K&R C.
+	(m32rx support): only include #ifdef HAVE_CPU_M32RX.
+
+Wed Jan 28 16:27:27 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* config/tc-m32r.c (md_assemble): Fix determination of when
+	instructions can be combined in parallel.
+
+Mon Jan 26 12:38:54 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* config/tc-m32r.c (reads_from_src_reg): Change second parameter
+	to a count of the number of matches to skip.
+	(can_make_parallel): Pass count of number of matches to skip to
+	reads_from_src_reg().
+
+Thu Jan 22 17:51:44 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* config/tc-m32r.c: Add support for swapping fixups of swap
+	instructions. 
+
+Tue Jan 20 17:08:53 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* config/tc-m32r.c (md_assemble): Add code to swap explicitly
+	parallel instructions so that they are in the correct order.
+	(reads_from_src_reg, get_src_reg, can_make_parallel,
+	make_parallel): New functions to support opportunistic
+	parallelisation of adjacent instructions.

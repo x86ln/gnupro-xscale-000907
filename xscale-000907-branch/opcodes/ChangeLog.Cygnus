@@ -1,0 +1,374 @@
+2000-06-30  Michael Hayes  <mhayes@cygnus.com>
+
+	* arm-opc.h (arm_opcodes): Add mrcc and mcrr.
+
+2000-02-28  Nick Clifton  <nickc@cygnus.com>
+
+	* fr30-desc.c (fr30_cgen_cpu_open): Replace 'flags' with
+	'signed_overflow_ok_p'. 
+	* m32r-desc.c (m32r_cgen_cpu_open): Ditto.
+
+2000-02-10  Nick Clifton  <nickc@redhat.com>
+
+	* mcore-opc.h: Remove M340 sanitization.
+	* mcore-dis.c: Remove M340 sanitization.
+	
+2000-01-25  Nick Clifton  <nickc@cygnus.com>
+
+	* cgen-opc.c (cgen_set_flags): New function:  Set the flag
+	bits in a CGEN_CPU_DESC.
+	(cgen_get_flags): New function:  Retrieve the flag bits in a
+	CGEN_CPU_DESC.
+	(cgen_set_signed_overflow_ok): New function:  Set the cgen
+	flag that permits signed overflow in instruction fields.
+	(cgen_clear_signed_overflow_ok): New function:  Clear the cgen
+	flag that permits signed overflow in instruction fields.
+	(cgen_signed_overflow_ok_p): New function:  Return the value
+	of the cgen flag that permits signed overflow in instruction
+	fields. 
+
+	* cgen-ibld.in (insert_normal): Call cgen_signed_overflow_ok_p()
+	before checking for signed overflow.
+
+	* m32r-ibld.c: Regnerate.
+	* m32r-desc.c: Regnerate.
+2000-01-03  Timothy Wall  <twall@cygnus.com>
+
+	* tic54x-dis.c (print_instruction): fix some bad array indexing
+	  into on-the-stack strings.
+	  (get_instruction): make sure insn->parallel is initialized
+	  properly.  make sure only optional parameters are ever
+	  omitted.  decode parallel ld instructions correctly. 
+	  fix disassembly of lk addressing; lk operand
+	  is always in 2nd word of opcode, not the last one; change
+	  last sth/stl insn OP_SRC to OP_SRC1 to correctly position
+	  accumulator bit.
+	* tic54x-opc.c: add alternate syntax for "ld" instruction.
+	  flag non-repeatable instructions.
+	* tic54x-opc.c, tic54x-dis.c: make unknown opcode a separate
+	  structure; otherwise it gets used in place of the proper
+	  parallel opcodes when disassembling. 
+	  fix operands for "xor" mnemonic.  Add missing
+	  AGEQ/BGEQ conditionals.
+
+1999-12-02  Nick Clifton  <nickc@cygnus.com>
+
+	* arm-opc.h (arm_opcodes): Change bit patterns of MIA, MIAPH,
+	MAR, MRA, PLD instructions.  Remove bit patterns for PLDZ and
+	LDRL instructions.  Add bit patterns for MIAxx LDRD and STRD
+	instructions. 
+
+Mon Nov 15 17:30:36 1999  Donald Lindsay  <dlindsay@hound.cygnus.com>
+
+	* arm-opc.h (arm_opcodes[]): Added ElSegundo opcodes.
+
+
+Wed Oct 27 13:12:04 1999  Donald Lindsay  <dlindsay@cygnus.com>
+
+	* arm-opc.h (arrays arm_opcodes and thumb_opcodes): added ARM V5.
+
+	* arm-dis.c (print_insn_arm): added new format chars 'B', 'X'
+	(print_insn_thumb): extended the BL support to also do BLX
+	
+	
+1999-07-31  Tim Wall <twall@cygnus.com>
+
+	* tic54x-dis.c: clarify structure component names
+	* tic54x-opc.c: rearrange opcode order for proper parsing; put
+	  most restrictive and/or optimal instructions first
+
+Wed Sep  1 08:47:24 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa-dis.c: Corretly handle disassembly of 22bit PC relative
+	offsets.
+
+Fri Aug  6 09:51:21 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa-dis.c: Kill a bunch of sanitized code, instead use a better
+	implementation from a net contributor.
+
+1999-07-31  Tim Wall <twall@cygnus.com>
+
+	* Makefile.am: Added tic54x target
+	* Makefile.in: regenerated
+	* config*: Added tic54x target
+	* dis-buf.c: modify buffer_read_memory to allow different sized
+	  bytes by using octets_per_byte field
+	* disassemble.c: Added ARCH_tic54x handling
+	* tic54x-dis.c, tic54x-opc.c: tic54x disassembly and opcode table
+	
+Sat Jul 31 04:54:53 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa-dis.c (dcompare_cond_names): Use an empty string for the
+	"no condition" case instead of ",*".
+
+1999-06-30  Don Lindsay <dlindsay@cygnus.com>
+
+	* opcodes/arm-opc.h: Added decode for Coyanosa new instructions
+
+
+1999-06-17  Doug Evans  <devans@casey.cygnus.com>
+
+	* Makefile.am (M32R_DEPS,FR30_DEPS): Add automake bug workaround.
+
+Tue Jun  1 10:04:17 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa-dis.c (print_insn_hppa, case '|', '>', '~'): Improve
+	support for PA2.0 conditions.
+
+Fri May 28 14:00:21 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa-dis.c (print_insn_hppa, case '?'): Improve support for PA2.0
+	conditions.
+	(print_insn_hppa, case '\001'): Likewise.
+
+	* hppa-dis.c (print_insn_hppa, case 'a'): Only use PA2.0 conditions
+	for instructions which have them.
+	(print_insn_hppa, case 'd'): Likewise.
+
+	* hppa-dis.c (print_insn_hppa, case 'a'): Handle PA2.0
+	conditions.
+	(print_insn_hppa, case 'd'): Likewise.
+	(dcompare_cond_names, dadd_cond_names): New lists of PA2.0 conditions.
+
+Wed May 26 16:30:13 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa-dis.c (print_insn_hppa): Handle \017 and \020
+	operands.
+	
+Tue May 18 13:04:14 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa-dis.c (print_insn_hppa): Flesh out handling of more completers.
+
+Mon May 17 13:59:46 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa-dis.c (print_insn_hppa): Flesh out handling of more completers.
+
+Fri May 14 12:21:31 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa-dis.c (print_insn_hppa): Handle a few more completers.
+
+Thu May 13 16:18:41 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa-dis.c (print_insn_hppa): Handle various new completers.
+
+1999-04-29  Doug Evans  <devans@casey.cygnus.com>
+
+	* Makefile.am (CGENDEPS): Rename from CGENFILES and simplify.
+	* Makefile.in: Rebuild.
+
+1999-04-22  Nick Clifton  <nickc@cygnus.com>
+
+	* mcore-dis.c (print_insn_mcore): Display locaiton of address pool
+	for LRW instructions.
+
+1999-04-18  Nick Clifton  <nickc@cygnus.com>
+
+	* mcore-dis.c (print_insn_mcore): Display location of address pool
+	for JMP instructions.
+	* mcore-opc.h (mcore_table): Add 'nop'.
+
+1999-04-08  Nick Clifton  <nickc@cygnus.com>
+
+	* mcore-dis.c: New file: Disassemble MCore opcodes.
+	* mcore-opc.h: New file: Definitions of MCore opcodes.
+	* Makefile.am: Add Mcore source files.
+	* Makefile.in: Regenerate.
+	* configure.in: Add support for MCore targets.
+	* configure: Regenerate.
+	* disassemble.c: Add support for MCore targets.
+
+1999-03-26  Doug Evans  <devans@casey.cygnus.com>
+
+	* cgen-dis.in (print_insn_@arch@): Handle bfd_arch_unknown.
+ 
+1999-03-22  Doug Evans  <devans@casey.cygnus.com>
+ 
+	* cgen-dis.in (print_insn): Update, base_insn_bitsize moved to
+	cpu descriptor.
+	(default_print_insn): Ditto.
+	(print_insn_@arch@): Redo "cpu has changed" calculation.
+	Update call to @arch@_cgen_cpu_open.  default_insn_bitsize moved to
+	cpu descriptor.
+	* cgen-ibld.in (insert_normal): min_insn_bitsize,base_insn_bitsize
+	moved to cpu descriptor.
+	(insert_insn_normal,extract_normal): Ditto.
+
+1999-03-11  Doug Evans  <devans@casey.cygnus.com>
+ 
+	* Makefile.am (run-cgen): Put $(CGENFLAGS),$(options) in quotes.
+	* cgen-dis.in (print_insn_@arch@): Preliminary isa support.
+	* cgen-ibld.in (insert_insn_normal): Invoke insert_operand handler
+	via table entry.
+	(extract_insn_normal): Ditto for extract_operand handler.
+
+1999-03-10  Ben Elliston  <bje@cygnus.com>
+
+	* cgen.sh: Use $0 where appropriate. Add more comments.
+
+1999-02-25  Doug Evans  <devans@casey.cygnus.com>
+ 
+	* cgen-dis.in (print_normal): Test CGEN_OPERAND_SIGNED instead of
+	CGEN_OPERAND_UNSIGNED.
+	(print_address): Ditto.
+	* cgen-ibld.in (insert_normal): Test CGEN_IFLD_SIGNED instead of
+	CGEN_OPERAND_UNSIGNED.
+	(extract_normal): Ditto.
+
+1999-01-12  Doug Evans  <devans@casey.cygnus.com>
+ 
+	* Makefile.am (run-cgen): Pass options to cgen.
+	(stamp-m32r): Build operand instance table.
+	(stamp-fr30,stamp-i960c): Don't build the table.
+	* Makefile.in: Regenerate.
+	* cgen.sh: New arg `options'.  Pass to cgen.
+
+Mon Nov 30 11:52:44 1998  Doug Evans  <devans@canuck.cygnus.com>
+
+	* Makefile.am (CGENFILES): Add rtx-funcs.scm.
+	* Makefile.in: Rebuild.
+
+1998-11-18  Doug Evans  <devans@casey.cygnus.com>
+ 
+	* cgen-asm.in (insert_1): Replace calls to bfd_getb8/putb8.
+	(insert_normal, !CGEN_INT_INSN_P case): Only fetch enough bytes
+	to hold value.
+	(insert_insn_normal): Fix typo.
+	* cgen-dis.c (cgen_dis_lookup_insn): Update type of `value' arg.
+	* cgen-dis.in (extract_normal): Ditto.  New arg `pc'.
+	Rewrite ! CGEN_INT_INSN_P case.
+	(extract_insn_normal): Ditto.
+	(extract_1): New arg `pc'.  All callers updated.
+	Replace calls to bfd_getb8.
+	(fill_cache): New fn.
+	* cgen-opc.c (cgen_{get,put}_insn_value): Move here ...
+	* cgen-opc.in: ... from here.
+	(@arch@_cgen_lookup_insn): Rewrite ! CGEN_INT_INSN_P case.
+
+Tue Nov 10 11:00:04 1998  Doug Evans  <devans@canuck.cygnus.com>
+ 
+	* cgen-dis.in (print_normal): CGEN_OPERAND_FAKE renamed to
+	CGEN_OPERAND_SEM_ONLY.
+
+Mon Nov  2 20:08:03 1998  Doug Evans  <devans@canuck.cygnus.com>
+
+	* m32r-opc.c (m32r_cgen_insn_table_entries): Add FILL_SLOT attribute
+	to bcl8,bncl8 entries.
+	(macro_insn_table_entries): Add FILL_SLOT attribute
+	to bcl8r,bncl8r entries.
+
+Mon Oct 19 13:03:19 1998  Doug Evans  <devans@seba.cygnus.com>
+ 
+	* cgen-asm.in (insert_1): New function.
+	(insert_normal): Progress on handling ! CGEN_INT_INSN_P.
+	(insert_insn_normal): Update handling of CGEN_INT_INSN_P.
+	(@arch@_cgen_assemble_insn): Update type of `buf' arg.
+	* cgen-dis.in (extract_1): New function.
+	(extract_normal): buf_ctrl renamed to ex_info, update type.
+	Progress on handling of CGEN_INT_INSN_P.
+	(extract_insn_normal): buf_ctrl renamed to ex_info, update type.
+	Update handling of CGEN_INT_INSN_P.  Handle errors from
+	@arch@_cgen_extract_operand.
+	(print_insn): Renamed from print_int_insn.  Handle ! CGEN_INT_INSN_P.
+	(default_print_insn): Renamed from print_insn.
+	Handle ! CGEN_INT_INSN_P.
+	(print_insn_@arch@): Handle error returns from print_insn.
+	* cgen-opc.in (cgen_get_insn_value, cgen_put_insn_value): New fns.
+	(@arch@_cgen_lookup_insn): Update handling of CGEN_INT_INSN_P.
+	(@arch@_cgen_lookup_get_insn_operands): Ditto.
+
+Tue Jul 28 13:15:39 1998  Doug Evans  <devans@canuck.cygnus.com>
+
+	Add support for new versions of mulwhi,mulwlo,macwhi,macwlo that
+	accept an accumulator choice.
+	* m32r-opc.c,m32r-opc.h: Regenerate.
+
+Tue Jul 21 13:41:07 1998  Doug Evans  <devans@seba.cygnus.com>
+ 
+	* cgen-opc.in (@arch@_cgen_lookup_insn): Update call to
+	CGEN_EXTRACT_FN.
+	(@arch@_cgen_get_insn_operands): @arch@_cgen_get_operand renamed to
+	@arch_cgen_get_int_operand.
+	* cgen-asm.in (insert_insn_normal): New arg `pc', callers updated.
+	Update call to @arch@_cgen_insert_operand.
+	(@arch@_cgen_assemble_insn): Update call to CGEN_INSERT_FN.
+	* cgen-dis.in (print_normal): Delete use of CGEN_PCREL_OFFSET.
+	(extract_insn_normal): New arg `pc', callers updated.
+	Update call to @arch@_cgen_extract_operand.
+	(print_insn): Update call to CGEN_EXTRACT_FN.
+
+Thu May 28 08:46:09 1998  Catherine Moore <clm@cygnus.com>
+
+	* mips-opc.c (macc,maccu,macchi,macchiu,msac,msacu,msachi,msachiu):
+	Change pinfo to use WR_HILO.
+
+Fri May 22 16:00:00 1998  Doug Evans  <devans@canuck.cygnus.com>
+ 
+	* cgen-asm.in (insert_normal): Handle empty fields and 64 bit hosts.
+	* cgen-dis.in (extract_normal): Likewise.
+ 
+Tue May 12 13:39:51 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* m32r-opc.c: Regenerated - SPECIAL attribute added to some
+	insns.
+	* m32r-opc.h: Regenerated - SPECIAL attribute added to some
+	insns.
+
+Wed May  6 14:47:17 1998  Doug Evans  <devans@seba.cygnus.com>
+
+	* cgen.sh: s/@ARCH@/${ARCH}/ in opc.h generation.
+	* m32r-opc.h: Regenerate.
+
+Fri May  1 13:47:42 1998  Doug Evans  <devans@canuck.cygnus.com>
+
+	* configure.in: Add support for --enable-cgen-maint.
+	* Makefile.am (M32R_DEPS): New variable.
+	(m32r-opc.h,m32r-opc.c,m32r-asm.c,m32r-dis.c): Update dependencies.
+	* aclocal.m4: Regenerate.
+	* Makefile.in: Regenerate.
+	* configure: Regenerate.
+
+	* Makefile.am (CGENFILES): Add minsn.scm.
+
+Thu Apr  2 16:44:23 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* m32r-opc.c: Fix bit patterns for SAT and SATB.
+
+Wed Apr  1 14:57:54 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* m32r-opc.c: Fix SATB bit pattern.  Add extra control registers.
+	* m32r-opc.h: Add extra control registers.
+
+Mon Mar 23 11:32:11 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* m32r-opc.c (m32r_cgen_insn_table_entries): Fix SATH bit pattern
+	(PR15418).
+
+Tue Mar  3 18:51:22 1998  Doug Evans  <devans@seba.cygnus.com>
+
+	* cgen-asm.in: Move insertion of generated routines to top of file.
+ 	(insert_normal): Add prototype.  Delete `shift' arg.
+	* cgen-dis.in: Move insertion of generated routines to top of file.
+	(extract_normal): Add prototype.  Delete `shift' arg.
+	(print_normal): Add prototype.  Call CGEN_PRINT_NORMAL if defined.
+	(print_keyword): Add prototype.  Fix type of `attrs' arg.
+
+Mon Feb  2 11:04:08 1998  Nick Clifton  <nickc@cygnus.com>
+
+	* m32r-opc.c, m32r-opc.h, m32r-asm.c m32r-dis.c: Newly generated
+	versions after updates to m32r.cpu to remove mulwhi-a, mulwlo-a,
+	macwhi-a and macwlo-a instructions.
+
+Thu Jan 22 16:10:32 1998  Doug Evans  <devans@seba.cygnus.com>
+
+	* cgen.sh: Rewrite to be like simulator's version.
+	* Makefile.am (cgen): Update call to cgen.sh.
+	* Makefile.in: Regenerate
+
+Mon Nov  3 13:23:15 1997  Ken Raeburn  <raeburn@cygnus.com>
+
+	* mips-opc.c (dror32, dror, rzu.ob): Fix bugs in encoding.
+	(c.*.ob, mula.ob, mull.ob, muls.ob, mulsl.ob): Put 'k' version
+	last.
+	* mips-dis.c (print_insn_arg): Handle VR5400 operand types.
+

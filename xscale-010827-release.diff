@@ -1,0 +1,4160 @@
+Index: binutils/testsuite/binutils-all/objcopy.exp
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/binutils/testsuite/binutils-all/objcopy.exp,v
+retrieving revision 1.51.52.2
+retrieving revision 1.51.52.2.2.1
+diff -r1.51.52.2 -r1.51.52.2.2.1
+476a477
+> 	setup_xfail "xscale-*-coff"
+Index: gas/ChangeLog
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gas/ChangeLog,v
+retrieving revision 1.3029.2.12.2.18
+retrieving revision 1.3029.2.12.2.20
+diff -r1.3029.2.12.2.18 -r1.3029.2.12.2.20
+0a1,17
+> 2002-02-04  Nick Clifton  <nickc@cambridge.redhat.com>
+> 
+> 	* doc/as.texinfo (Local Symbol Names): Update documentation.
+> 
+> 2001-10-08  Nick Clifton  <nickc@cambridge.redhat.com>
+> 
+> 	* dwarf2dbg.c: Import version from devo as of 5 Oct 2001.
+> 	Fixes handling of .file directives with more than one file number.
+> 	* dwarf2dbg.h (struct dwarf2_line_info): Import version from devo.
+> 	Add prototypes for new functions in dwarf2dbg.c
+> 	* as.c (main): Call dwarf2_finish().
+> 	* as.h (enum _relax_state): Add rs_dwarf2dbg.
+> 	* write.c (cvt_frag_to_fill): Handle rs_dwarf2.
+> 	(relax_segment): Handle rs_dwarf2.
+> 	* config/tc-arm.c (output_inst): Replace invocation of
+> 	dwarf2_generate_asm_lineno with dwarf2_emit_insn.
+> 	
+Index: gas/as.c
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gas/as.c,v
+retrieving revision 1.131
+retrieving revision 1.131.42.1
+diff -r1.131 -r1.131.42.1
+825a826,829
+>   /* If we've been collecting dwarf2 .debug_line info, either for
+>      assembly debugging or on behalf of the compiler, emit it now.  */
+>   dwarf2_finish ();
+> 
+Index: gas/as.h
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gas/as.h,v
+retrieving revision 1.142
+retrieving revision 1.142.46.1
+diff -r1.142 -r1.142.46.1
+392c392,395
+<     rs_cfa
+---
+>     rs_cfa,
+> 
+>     /* Cross-fragment dwarf2 line number optimization.  */
+>     rs_dwarf2dbg
+Index: gas/dwarf2dbg.c
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gas/dwarf2dbg.c,v
+retrieving revision 1.10.102.2
+retrieving revision 1.10.102.3
+diff -r1.10.102.2 -r1.10.102.3
+2c2
+<    Copyright (C) 1999, 2001 Free Software Foundation, Inc.
+---
+>    Copyright 1999, 2000, 2001 Free Software Foundation, Inc.
+31d30
+< 
+32a32,45
+> 
+> #ifdef HAVE_LIMITS_H
+> #include <limits.h>
+> #else
+> #ifdef HAVE_SYS_PARAM_H
+> #include <sys/param.h>
+> #endif
+> #ifndef INT_MAX
+> #define INT_MAX (int) (((unsigned) (-1)) >> 1)
+> #endif
+> #endif
+> 
+> #ifdef BFD_ASSEMBLER
+> 
+66c79
+< # define DWARF2_LINE_MIN_INSN_LENGTH	4
+---
+> # define DWARF2_LINE_MIN_INSN_LENGTH	1
+75c88
+< /* Given a special op, return the line skip amount: */
+---
+> /* Given a special op, return the line skip amount.  */
+83c96
+< /* The maximum address skip amount that can be encoded with a special op: */
+---
+> /* The maximum address skip amount that can be encoded with a special op.  */
+86,110c99,219
+< #define INITIAL_STATE						\
+<   /* initialize as per DWARF2.0 standard: */			\
+<   0,					/* address */		\
+<   1,					/* file */		\
+<   1,					/* line */		\
+<   0,					/* column */		\
+<   DWARF2_LINE_DEFAULT_IS_STMT,		/* is_stmt */		\
+<   0,					/* basic_block */	\
+<   1					/* empty_sequence */
+< 
+< static struct
+<   {
+<     /* state machine state as per DWARF2 manual: */
+<     struct dwarf2_sm
+<       {
+< 	addressT addr;
+< 	unsigned int filenum;
+< 	unsigned int line;
+< 	unsigned int column;
+< 	unsigned int
+< 	  is_stmt : 1,
+< 	  basic_block : 1,
+< 	  empty_sequence : 1;		/* current code sequence has no DWARF2 directives? */
+<       }
+<     sm;
+---
+> struct line_entry {
+>   struct line_entry *next;
+>   fragS *frag;
+>   addressT frag_ofs;
+>   struct dwarf2_line_info loc;
+> };
+> 
+> struct line_subseg {
+>   struct line_subseg *next;
+>   subsegT subseg;
+>   struct line_entry *head;
+>   struct line_entry **ptail;
+> };
+> 
+> struct line_seg {
+>   struct line_seg *next;
+>   segT seg;
+>   struct line_subseg *head;
+>   symbolS *text_start;
+>   symbolS *text_end;
+> };
+> 
+> /* Collects data for all line table entries during assembly.  */
+> static struct line_seg *all_segs;
+> 
+> struct file_entry {
+>   char *filename;
+>   unsigned int dir;
+> };
+> 
+> /* Table of files used by .debug_line.  */
+> static struct file_entry *files;
+> static unsigned int files_in_use;
+> static unsigned int files_allocated;
+> 
+> /* True when we've seen a .loc directive recently.  Used to avoid
+>    doing work when there's nothing to do.  */
+> static boolean loc_directive_seen;
+> 
+> /* Current location as indicated by the most recent .loc directive.  */
+> static struct dwarf2_line_info current;
+> 
+> /* Fake label name.  */
+> static char const fake_label_name[] = ".L0\001";
+> 
+> /* The size of an address on the target.  */
+> static unsigned int sizeof_address;
+> 
+> static struct line_subseg *get_line_subseg PARAMS ((segT, subsegT));
+> static unsigned int get_filenum PARAMS ((const char *));
+> static struct frag *first_frag_for_seg PARAMS ((segT));
+> static struct frag *last_frag_for_seg PARAMS ((segT));
+> static void out_byte PARAMS ((int));
+> static void out_opcode PARAMS ((int));
+> static void out_two PARAMS ((int));
+> static void out_four PARAMS ((int));
+> static void out_abbrev PARAMS ((int, int));
+> static void out_uleb128 PARAMS ((addressT));
+> static symbolS *symbol_new_now PARAMS ((void));
+> static void set_symbol_value_now PARAMS ((symbolS *));
+> static offsetT get_frag_fix PARAMS ((fragS *));
+> static void out_set_addr PARAMS ((segT, fragS *, addressT));
+> static int size_inc_line_addr PARAMS ((int, addressT));
+> static void emit_inc_line_addr PARAMS ((int, addressT, char *, int));
+> static void out_inc_line_addr PARAMS ((int, addressT));
+> static void relax_inc_line_addr PARAMS ((int, segT, fragS *, addressT,
+> 					 fragS *, addressT));
+> static void process_entries PARAMS ((segT, struct line_entry *));
+> static void out_file_list PARAMS ((void));
+> static void out_debug_line PARAMS ((segT));
+> static void out_debug_aranges PARAMS ((segT, segT));
+> static void out_debug_abbrev PARAMS ((segT));
+> static void out_debug_info PARAMS ((segT, segT, segT));
+> 
+> /* Find or create an entry for SEG+SUBSEG in ALL_SEGS.  */
+> 
+> static struct line_subseg *
+> get_line_subseg (seg, subseg)
+>      segT seg;
+>      subsegT subseg;
+> {
+>   static segT last_seg;
+>   static subsegT last_subseg;
+>   static struct line_subseg *last_line_subseg;
+> 
+>   struct line_seg *s;
+>   struct line_subseg **pss, *ss;
+> 
+>   if (seg == last_seg && subseg == last_subseg)
+>     return last_line_subseg;
+> 
+>   for (s = all_segs; s; s = s->next)
+>     if (s->seg == seg)
+>       goto found_seg;
+> 
+>   s = (struct line_seg *) xmalloc (sizeof (*s));
+>   s->next = all_segs;
+>   s->seg = seg;
+>   s->head = NULL;
+>   all_segs = s;
+> 
+>  found_seg:
+>   for (pss = &s->head; (ss = *pss) != NULL ; pss = &ss->next)
+>     {
+>       if (ss->subseg == subseg)
+> 	goto found_subseg;
+>       if (ss->subseg > subseg)
+> 	break;
+>     }
+> 
+>   ss = (struct line_subseg *) xmalloc (sizeof (*ss));
+>   ss->next = *pss;
+>   ss->subseg = subseg;
+>   ss->head = NULL;
+>   ss->ptail = &ss->head;
+>   *pss = ss;
+> 
+>  found_subseg:
+>   last_seg = seg;
+>   last_subseg = subseg;
+>   last_line_subseg = ss;
+112,113c221,222
+<     unsigned int
+<       any_dwarf2_directives : 1;	/* did we emit any DWARF2 line debug directives? */
+---
+>   return ss;
+> }
+115,127c224,232
+<     fragS *frag;	/* frag that "addr" is relative to */
+<     segT text_seg;	/* text segment "addr" is relative to */
+<     subsegT text_subseg;
+<     segT line_seg;	/* ".debug_line" segment */
+<     int last_filename;	/* index of last filename that was used */
+<     int num_filenames;	/* index of last filename in use */
+<     int filename_len;	/* length of the filename array */
+<     struct
+<       {
+< 	int dir;	/* valid after gen_dir_list() only */
+< 	char *name; /* full path before gen_dir_list(), filename afterwards */
+<       }
+<     *file;
+---
+> /* Record an entry for LOC ocurring at OFS within the current fragment.  */
+> 
+> void
+> dwarf2_gen_line_info (ofs, loc)
+>      addressT ofs;
+>      struct dwarf2_line_info *loc;
+> {
+>   struct line_subseg *ss;
+>   struct line_entry *e;
+129c234,247
+<     struct dwarf2_line_info current;	/* current source info: */
+---
+>   /* Early out for as-yet incomplete location information.  */
+>   if (loc->filenum == 0 || loc->line == 0)
+>     return;
+> 
+>   e = (struct line_entry *) xmalloc (sizeof (*e));
+>   e->next = NULL;
+>   e->frag = frag_now;
+>   e->frag_ofs = ofs;
+>   e->loc = *loc;
+> 
+>   ss = get_line_subseg (now_seg, now_subseg);
+>   *ss->ptail = e;
+>   ss->ptail = &e->next;
+> }
+131,167c249,259
+<     /* counters for statistical purposes: */
+<     unsigned int num_line_entries;
+<     unsigned int opcode_hist[256];	/* histogram of opcode frequencies */
+<   }
+< ls =
+<   {
+<     {
+<       INITIAL_STATE
+<     },
+<     0,
+<     0,
+<     0,
+<     0,
+<     0,
+<     0,
+<     0,
+<     0,
+<     NULL,
+<     { NULL, 0, 0, 0, 0 },
+<     0,
+<     {
+<       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+<       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+<       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+<       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+<       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+<       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+<       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+<       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+<       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+<       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+<       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+<       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+<       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+<       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+<       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+<       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+---
+> void
+> dwarf2_where (line)
+>      struct dwarf2_line_info *line;
+> {
+>   if (debug_type == DEBUG_DWARF2)
+>     {
+>       char *filename;
+>       as_where (&filename, &line->line);
+>       line->filenum = get_filenum (filename);
+>       line->column = 0;
+>       line->flags = DWARF2_FLAG_BEGIN_STMT;
+169c261,263
+<   };
+---
+>   else
+>     *line = current;
+> }
+170a265,268
+> /* Called for each machine instruction, or relatively atomic group of
+>    machine instructions (ie built-in macro).  The instruction or group
+>    is SIZE bytes in length.  If dwarf2 line number generation is called
+>    for, emit a line statement appropriately.  */
+172,182c270,278
+< /* Function prototypes: */
+< static void out_uleb128 PARAMS ((addressT));
+< static void out_sleb128 PARAMS ((offsetT));
+< static void gen_addr_line PARAMS ((int, addressT));
+< static void reset_state_machine PARAMS ((void));
+< static void out_set_addr PARAMS ((addressT));
+< static void out_end_sequence PARAMS ((void));
+< static int get_filenum PARAMS ((int, char *));
+< static void gen_dir_list PARAMS ((void));
+< static void gen_file_list PARAMS ((void));
+< static void print_stats PARAMS ((unsigned long));
+---
+> void
+> dwarf2_emit_insn (size)
+>      int size;
+> {
+>   struct dwarf2_line_info loc;
+> 
+>   if (debug_type != DEBUG_DWARF2 && ! loc_directive_seen)
+>     return;
+>   loc_directive_seen = false;
+183a280,282
+>   dwarf2_where (&loc);
+>   dwarf2_gen_line_info (frag_now_fix () - size, &loc);
+> }
+185,186c284
+< #define out_byte(byte)	FRAG_APPEND_1_CHAR(byte)
+< #define out_opcode(opc)	(out_byte ((opc)), ++ls.opcode_hist[(opc) & 0xff])
+---
+> /* Get a .debug_line file number for FILENAME.  */
+188,191c286,288
+< /* Output an unsigned "little-endian base 128" number.  */
+< static void
+< out_uleb128 (value)
+<      addressT value;
+---
+> static unsigned int
+> get_filenum (filename)
+>      const char *filename;
+193c290,299
+<   unsigned char byte, more = 0x80;
+---
+>   static unsigned int last_used;
+>   unsigned int i;
+> 
+>   if (last_used)
+>     if (strcmp (filename, files[last_used].filename) == 0)
+>       return last_used;
+> 
+>   for (i = 1; i < files_in_use; ++i)
+>     if (strcmp (filename, files[i].filename) == 0)
+>       return i;
+195c301
+<   do
+---
+>   if (i >= files_allocated)
+197,201c303,309
+<       byte = value & 0x7f;
+<       value >>= 7;
+<       if (value == 0)
+< 	more = 0;
+<       out_byte (more | byte);
+---
+>       unsigned int old = files_allocated;
+> 
+>       files_allocated = i + 32;
+>       files = (struct file_entry *)
+> 	xrealloc (files, (i + 32) * sizeof (struct file_entry));
+> 
+>       memset (files + old, 0, (i + 32 - old) * sizeof (struct file_entry));
+203c311,317
+<   while (more);
+---
+> 
+>   files[i].filename = xstrdup (filename);
+>   files[i].dir = 0;
+>   files_in_use = i + 1;
+>   last_used = i;
+> 
+>   return i;
+206,209c320,324
+< /* Output a signed "little-endian base 128" number.  */
+< static void
+< out_sleb128 (value)
+<      offsetT value;
+---
+> /* Handle the .file directive.  */
+> 
+> void
+> dwarf2_directive_file (dummy)
+>      int dummy ATTRIBUTE_UNUSED;
+211c326,328
+<   unsigned char byte, more = 0x80;
+---
+>   offsetT num;
+>   char *filename;
+>   int filename_len;
+213c330,332
+<   do
+---
+>   /* Continue to accept a bare string and pass it off.  */
+>   SKIP_WHITESPACE ();
+>   if (*input_line_pointer == '"')
+215,220c334,335
+<       byte = value & 0x7f;
+<       value >>= 7;
+<       if (((value == 0) && ((byte & 0x40) == 0))
+< 	  || ((value == -1) && ((byte & 0x40) != 0)))
+< 	more = 0;
+<       out_byte (more | byte);
+---
+>       s_app_file (0);
+>       return;
+222,223d336
+<   while (more);
+< }
+225,233c338,340
+< /* Encode a pair of line and address skips as efficiently as possible.
+<    Note that the line skip is signed, whereas the address skip is
+<    unsigned.  */
+< static void
+< gen_addr_line (line_delta, addr_delta)
+<      int line_delta;
+<      addressT addr_delta;
+< {
+<   unsigned int tmp, opcode;
+---
+>   num = get_absolute_expression ();
+>   filename = demand_copy_C_string (&filename_len);
+>   demand_empty_rest_of_line ();
+235c342,346
+<   tmp = line_delta - DWARF2_LINE_BASE;
+---
+>   if (num < 1)
+>     {
+>       as_bad (_("file number less than one"));
+>       return;
+>     }
+237c348
+<   if (tmp >= DWARF2_LINE_RANGE)
+---
+>   if (num < (int) files_in_use && files[num].filename != 0)
+239,242c350,351
+<       out_opcode (DW_LNS_advance_line);
+<       out_sleb128 (line_delta);
+<       tmp = 0 - DWARF2_LINE_BASE;
+<       line_delta = 0;
+---
+>       as_bad (_("file number %ld already allocated"), (long) num);
+>       return;
+245c354,382
+<   tmp += DWARF2_LINE_OPCODE_BASE;
+---
+>   if (num >= (int) files_allocated)
+>     {
+>       unsigned int old = files_allocated;
+> 
+>       files_allocated = num + 16;
+>       files = (struct file_entry *)
+> 	xrealloc (files, (num + 16) * sizeof (struct file_entry));
+> 
+>       /* Zero the new memory.  */
+>       memset (files + old, 0, (num + 16 - old) * sizeof (struct file_entry));
+>     }
+> 
+>   files[num].filename = filename;
+>   files[num].dir = 0;
+>   files_in_use = num + 1;
+> }
+> 
+> void
+> dwarf2_directive_loc (dummy)
+>      int dummy ATTRIBUTE_UNUSED;
+> {
+>   offsetT filenum, line, column;
+> 
+>   filenum = get_absolute_expression ();
+>   SKIP_WHITESPACE ();
+>   line = get_absolute_expression ();
+>   SKIP_WHITESPACE ();
+>   column = get_absolute_expression ();
+>   demand_empty_rest_of_line ();
+247,249c384
+<   /* try using a special opcode: */
+<   opcode = tmp + addr_delta*DWARF2_LINE_RANGE;
+<   if (opcode <= 255)
+---
+>   if (filenum < 1)
+251c386
+<       out_opcode (opcode);
+---
+>       as_bad (_("file number less than one"));
+254,257c389
+< 
+<   /* try using DW_LNS_const_add_pc followed by special op: */
+<   opcode = tmp + (addr_delta - MAX_SPECIAL_ADDR_DELTA)*DWARF2_LINE_RANGE;
+<   if (opcode <= 255)
+---
+>   if (filenum >= (int) files_in_use || files[filenum].filename == 0)
+259,260c391
+<       out_opcode (DW_LNS_const_add_pc);
+<       out_opcode (opcode);
+---
+>       as_bad (_("unassigned file number %ld"), (long) filenum);
+264,265c395,398
+<   out_opcode (DW_LNS_advance_pc);
+<   out_uleb128 (addr_delta);
+---
+>   current.filenum = filenum;
+>   current.line = line;
+>   current.column = column;
+>   current.flags = DWARF2_FLAG_BEGIN_STMT;
+267,270c400,405
+<   if (line_delta)
+<     out_opcode (tmp);		/* output line-delta */
+<   else
+<     out_opcode (DW_LNS_copy);	/* append new row with current info */
+---
+>   loc_directive_seen = true;
+> 
+> #ifndef NO_LISTING
+>   if (listing)
+>     listing_source_line (line);
+> #endif
+271a407,412
+> 
+> static struct frag *
+> first_frag_for_seg (seg)
+>      segT seg;
+> {
+>   frchainS *f, *first = NULL;
+273,274c414,424
+< static void
+< reset_state_machine ()
+---
+>   for (f = frchain_root; f; f = f->frch_next)
+>     if (f->frch_seg == seg
+> 	&& (! first || first->frch_subseg > f->frch_subseg))
+>       first = f;
+> 
+>   return first ? first->frch_root : NULL;
+> }
+> 
+> static struct frag *
+> last_frag_for_seg (seg)
+>      segT seg;
+276c426
+<   static const struct dwarf2_sm initial_state = { INITIAL_STATE };
+---
+>   frchainS *f, *last = NULL;
+278c428,433
+<   ls.sm = initial_state;
+---
+>   for (f = frchain_root; f; f = f->frch_next)
+>     if (f->frch_seg == seg
+> 	&& (! last || last->frch_subseg < f->frch_subseg))
+>       last= f;
+> 
+>   return last ? last->frch_last : NULL;
+279a435,436
+> 
+> /* Emit a single byte into the current segment.  */
+281,284c438,440
+< /* Set an absolute address (may results in a relocation entry): */
+< static void
+< out_set_addr (addr)
+<      addressT addr;
+---
+> static inline void
+> out_byte (byte)
+>      int byte;
+286,290c442,443
+<   subsegT saved_subseg;
+<   segT saved_seg;
+<   expressionS expr;
+<   symbolS *sym;
+<   int bytes_per_address;
+---
+>   FRAG_APPEND_1_CHAR (byte);
+> }
+292,293c445
+<   saved_seg = now_seg;
+<   saved_subseg = now_subseg;
+---
+> /* Emit a statement program opcode into the current segment.  */
+295,296c447,452
+<   subseg_set (ls.text_seg, ls.text_subseg);
+<   sym = symbol_new (".L0\001", now_seg, addr, frag_now);
+---
+> static inline void
+> out_opcode (opc)
+>      int opc;
+> {
+>   out_byte (opc);
+> }
+298c454
+<   subseg_set (saved_seg, saved_subseg);
+---
+> /* Emit a two-byte word into the current segment.  */
+300,305c456,461
+< #ifdef BFD_ASSEMBLER
+<   bytes_per_address = bfd_arch_bits_per_address (stdoutput) / 8;
+< #else
+<   /* FIXME.  */
+<   bytes_per_address = 4;
+< #endif
+---
+> static inline void
+> out_two (data)
+>      int data;
+> {
+>   md_number_to_chars (frag_more (2), data, 2);
+> }
+307,308c463
+<   out_opcode (DW_LNS_extended_op);
+<   out_uleb128 (bytes_per_address + 1);
+---
+> /* Emit a four byte word into the current segment.  */
+310,314c465,469
+<   out_opcode (DW_LNE_set_address);
+<   expr.X_op = O_symbol;
+<   expr.X_add_symbol = sym;
+<   expr.X_add_number = 0;
+<   emit_expr (&expr, bytes_per_address);
+---
+> static inline void
+> out_four (data)
+>      int data;
+> {
+>   md_number_to_chars (frag_more (4), data, 4);
+317,318c472,473
+< /* Emit DW_LNS_end_sequence and reset state machine.  Does not
+<    preserve the current segment/sub-segment!  */
+---
+> /* Emit an unsigned "little-endian base 128" number.  */
+> 
+320c475,476
+< out_end_sequence ()
+---
+> out_uleb128 (value)
+>      addressT value;
+322,323c478,479
+<   addressT addr, delta;
+<   fragS *text_frag;
+---
+>   output_leb128 (frag_more (sizeof_leb128 (value, 0)), value, 0);
+> }
+325,355c481
+<   if (ls.text_seg)
+<     {
+<       subseg_set (ls.text_seg, ls.text_subseg);
+< #ifdef md_current_text_addr
+<       addr = md_current_text_addr ();
+< #else
+<       addr = frag_now_fix ();
+< #endif
+<       text_frag = frag_now;
+<       subseg_set (ls.line_seg, DL_BODY);
+<       if (text_frag != ls.frag)
+< 	{
+< 	  out_set_addr (addr);
+< 	  ls.sm.addr = addr;
+< 	  ls.frag = text_frag;
+< 	}
+<       else
+< 	{
+< 	  delta = (addr - ls.sm.addr) / DWARF2_LINE_MIN_INSN_LENGTH;
+< 	  if (delta > 0)
+< 	    {
+< 	      /* Advance address without updating the line-debug
+< 		 matrix---the end_sequence entry is used only to tell
+< 		 the debugger the end of the sequence.*/
+< 	      out_opcode (DW_LNS_advance_pc);
+< 	      out_uleb128 (delta);
+< 	    }
+< 	}
+<     }
+<   else
+<     subseg_set (ls.line_seg, DL_BODY);
+---
+> /* Emit a tuple for .debug_abbrev.  */
+357,359c483,491
+<   out_opcode (DW_LNS_extended_op);
+<   out_uleb128 (1);
+<   out_byte (DW_LNE_end_sequence);
+---
+> static inline void
+> out_abbrev (name, form)
+>      int name, form;
+> {
+>   out_uleb128 (name);
+>   out_uleb128 (form);
+> }
+> 
+> /* Create a new fake symbol whose value is the current position.  */
+361c493,496
+<   reset_state_machine ();
+---
+> static symbolS *
+> symbol_new_now ()
+> {
+>   return symbol_new (fake_label_name, now_seg, frag_now_fix (), frag_now);
+364,371c499,503
+< /* Look up a filenumber either by filename or by filenumber.  If both
+<    a filenumber and a filename are specified, lookup by filename takes
+<    precedence.  If the filename cannot be found, it is added to the
+<    filetable and the filenumber for the new entry is returned.  */
+< static int
+< get_filenum (filenum, file)
+<      int filenum;
+<      char *file;
+---
+> /* Set the value of SYM to the current position in the current segment.  */
+> 
+> static void
+> set_symbol_value_now (sym)
+>      symbolS *sym;
+373,374c505,508
+<   int i, last = filenum - 1;
+<   char char0 = file[0];
+---
+>   S_SET_SEGMENT (sym, now_seg);
+>   S_SET_VALUE (sym, frag_now_fix ());
+>   symbol_set_frag (sym, frag_now);
+> }
+376,379c510
+<   /* If filenum is out of range of the filename table, then try using the
+<      table entry returned from the previous call.  */
+<   if (last >= ls.num_filenames || last < 0)
+<     last = ls.last_filename;
+---
+> /* Get the size of a fragment.  */
+381,384c512,516
+<   /* Do a quick check against the specified or previously used filenum.  */
+<   if (ls.num_filenames > 0 && ls.file[last].name[0] == char0
+<       && strcmp (ls.file[last].name + 1, file + 1) == 0)
+<     return last + 1;
+---
+> static offsetT
+> get_frag_fix (frag)
+>      fragS *frag;
+> {
+>   frchainS *fr;
+386,395c518,519
+<   /* no match, fall back to simple linear scan: */
+<   for (i = 0; i < ls.num_filenames; ++i)
+<     {
+<       if (ls.file[i].name[0] == char0
+< 	  && strcmp (ls.file[i].name + 1, file + 1) == 0)
+< 	{
+< 	  ls.last_filename = i;
+< 	  return i + 1;
+< 	}
+<     }
+---
+>   if (frag->fr_next)
+>     return frag->fr_fix;
+397,406c521,531
+<   /* no match: enter new filename */
+<   if (ls.num_filenames >= ls.filename_len)
+<     {
+<       ls.filename_len += 13;
+<       ls.file = xrealloc (ls.file, ls.filename_len * sizeof (ls.file[0]));
+<     }
+<   ls.file[ls.num_filenames].dir = 0;
+<   ls.file[ls.num_filenames].name = file;
+<   ls.last_filename = ls.num_filenames;
+<   return ++ls.num_filenames;
+---
+>   /* If a fragment is the last in the chain, special measures must be
+>      taken to find its size before relaxation, since it may be pending
+>      on some subsegment chain.  */
+>   for (fr = frchain_root; fr; fr = fr->frch_next)
+>     if (fr->frch_last == frag)
+>       {
+> 	return ((char *) obstack_next_free (&fr->frch_obstack)
+> 		- frag->fr_literal);
+>       }
+> 
+>   abort ();
+409,410c534
+< /* Emit an entry in the line number table if the address or line has changed.
+<    ADDR is relative to the current frag in the text section.  */
+---
+> /* Set an absolute address (may result in a relocation entry).  */
+412,415c536,540
+< void
+< dwarf2_gen_line_info (addr, l)
+<      addressT addr;
+<      struct dwarf2_line_info *l;
+---
+> static void
+> out_set_addr (seg, frag, ofs)
+>      segT seg;
+>      fragS *frag;
+>      addressT ofs;
+417,421c542,543
+<   unsigned int filenum = l->filenum;
+<   unsigned int any_output = 0;
+<   subsegT saved_subseg;
+<   segT saved_seg;
+<   fragS *saved_frag;
+---
+>   expressionS expr;
+>   symbolS *sym;
+423,425c545
+<   if (flag_debug)
+<     fprintf (stderr, "line: addr %lx file `%s' line %u col %u flags %x\n",
+< 	     (unsigned long) addr, l->filename, l->line, l->column, l->flags);
+---
+>   sym = symbol_new (fake_label_name, seg, ofs, frag);
+427,438c547,548
+<   if (filenum > 0 && !l->filename)
+<     {
+<       if (filenum >= (unsigned int) ls.num_filenames)
+< 	{
+< 	  as_warn ("Encountered bad file number in line number debug info!");
+< 	  return;
+< 	}
+<     }
+<   else if (l->filename)
+<     filenum = get_filenum (filenum, l->filename);
+<   else
+<     return;	/* no filename, no filnum => no play */
+---
+>   out_opcode (DW_LNS_extended_op);
+>   out_uleb128 (sizeof_address + 1);
+440,444c550,555
+<   /* Must save these before the subseg_new call, as that call will change
+<      them.  */
+<   saved_seg = now_seg;
+<   saved_subseg = now_subseg;
+<   saved_frag = frag_now;
+---
+>   out_opcode (DW_LNE_set_address);
+>   expr.X_op = O_symbol;
+>   expr.X_add_symbol = sym;
+>   expr.X_add_number = 0;
+>   emit_expr (&expr, sizeof_address);
+> }
+446,450c557,558
+<   if (!ls.line_seg)
+<     {
+< #ifdef BFD_ASSEMBLER
+<       symbolS *secsym;
+< #endif
+---
+> /* Encode a pair of line and address skips as efficiently as possible.
+>    Note that the line skip is signed, whereas the address skip is unsigned.
+452c560,562
+<       ls.line_seg = subseg_new (".debug_line", 0);
+---
+>    The following two routines *must* be kept in sync.  This is
+>    enforced by making emit_inc_line_addr abort if we do not emit
+>    exactly the expected number of bytes.  */
+454,455c564,570
+< #ifdef BFD_ASSEMBLER
+<       bfd_set_section_flags (stdoutput, ls.line_seg, SEC_READONLY);
+---
+> static int
+> size_inc_line_addr (line_delta, addr_delta)
+>      int line_delta;
+>      addressT addr_delta;
+> {
+>   unsigned int tmp, opcode;
+>   int len = 0;
+457,462c572,575
+<       /* We're going to need this symbol.  */
+<       secsym = symbol_find (".debug_line");
+<       if (secsym != NULL)
+<         symbol_set_bfdsym (secsym, ls.line_seg->symbol);
+<       else
+<         symbol_table_insert (section_symbol (ls.line_seg));
+---
+>   /* Scale the address delta by the minimum instruction length.  */
+> #if DWARF2_LINE_MIN_INSN_LENGTH > 1
+>   assert (addr_delta % DWARF2_LINE_MIN_INSN_LENGTH == 0);
+>   addr_delta /= DWARF2_LINE_MIN_INSN_LENGTH;
+464d576
+<     }
+466,468c578,581
+<   subseg_set (ls.line_seg, DL_BODY);
+< 
+<   if (ls.text_seg != saved_seg || ls.text_subseg != saved_subseg)
+---
+>   /* INT_MAX is a signal that this is actually a DW_LNE_end_sequence.
+>      We cannot use special opcodes here, since we want the end_sequence
+>      to emit the matrix entry.  */
+>   if (line_delta == INT_MAX)
+470,480c583,587
+<       if (!ls.sm.empty_sequence)
+< 	{
+< 	  out_end_sequence ();		/* terminate previous sequence */
+< 	  ls.sm.empty_sequence = 1;
+< 	}
+<       any_output = 1;
+<       ls.text_seg = saved_seg;
+<       ls.text_subseg = saved_subseg;
+<       out_set_addr (addr);
+<       ls.sm.addr = addr;
+<       ls.frag = saved_frag;
+---
+>       if (addr_delta == MAX_SPECIAL_ADDR_DELTA)
+> 	len = 1;
+>       else
+> 	len = 1 + sizeof_leb128 (addr_delta, 0);
+>       return len + 3;
+483c590,595
+<   if (ls.sm.filenum != filenum)
+---
+>   /* Bias the line delta by the base.  */
+>   tmp = line_delta - DWARF2_LINE_BASE;
+> 
+>   /* If the line increment is out of range of a special opcode, we
+>      must encode it with DW_LNS_advance_line.  */
+>   if (tmp >= DWARF2_LINE_RANGE)
+485,488c597,599
+<       any_output = 1;
+<       out_opcode (DW_LNS_set_file);
+<       out_uleb128 (filenum);
+<       ls.sm.filenum = filenum;
+---
+>       len = 1 + sizeof_leb128 (line_delta, 1);
+>       line_delta = 0;
+>       tmp = 0 - DWARF2_LINE_BASE;
+491c602,606
+<   if (ls.sm.column != l->column)
+---
+>   /* Bias the opcode by the special opcode base.  */
+>   tmp += DWARF2_LINE_OPCODE_BASE;
+> 
+>   /* Avoid overflow when addr_delta is large.  */
+>   if (addr_delta < 256 + MAX_SPECIAL_ADDR_DELTA)
+493,496c608,616
+<       any_output = 1;
+<       out_opcode (DW_LNS_set_column);
+<       out_uleb128 (l->column);
+<       ls.sm.column = l->column;
+---
+>       /* Try using a special opcode.  */
+>       opcode = tmp + addr_delta * DWARF2_LINE_RANGE;
+>       if (opcode <= 255)
+> 	return len + 1;
+> 
+>       /* Try using DW_LNS_const_add_pc followed by special op.  */
+>       opcode = tmp + (addr_delta - MAX_SPECIAL_ADDR_DELTA) * DWARF2_LINE_RANGE;
+>       if (opcode <= 255)
+> 	return len + 2;
+499c619,647
+<   if (((l->flags & DWARF2_FLAG_BEGIN_STMT) != 0) != ls.sm.is_stmt)
+---
+>   /* Otherwise use DW_LNS_advance_pc.  */
+>   len += 1 + sizeof_leb128 (addr_delta, 0);
+> 
+>   /* DW_LNS_copy or special opcode.  */
+>   len += 1;
+> 
+>   return len;
+> }
+> 
+> static void
+> emit_inc_line_addr (line_delta, addr_delta, p, len)
+>      int line_delta;
+>      addressT addr_delta;
+>      char *p;
+>      int len;
+> {
+>   unsigned int tmp, opcode;
+>   int need_copy = 0;
+>   char *end = p + len;
+> 
+> #if DWARF2_LINE_MIN_INSN_LENGTH > 1
+>   /* Scale the address delta by the minimum instruction length.  */
+>   assert (addr_delta % DWARF2_LINE_MIN_INSN_LENGTH == 0);
+>   addr_delta /= DWARF2_LINE_MIN_INSN_LENGTH;
+> #endif
+>   /* INT_MAX is a signal that this is actually a DW_LNE_end_sequence.
+>      We cannot use special opcodes here, since we want the end_sequence
+>      to emit the matrix entry.  */
+>   if (line_delta == INT_MAX)
+501,503c649,660
+<       any_output = 1;
+<       out_opcode (DW_LNS_negate_stmt);
+<       ls.sm.is_stmt = ! ls.sm.is_stmt;
+---
+>       if (addr_delta == MAX_SPECIAL_ADDR_DELTA)
+> 	*p++ = DW_LNS_const_add_pc;
+>       else
+> 	{
+> 	  *p++ = DW_LNS_advance_pc;
+> 	  p += output_leb128 (p, addr_delta, 0);
+> 	}
+> 
+>       *p++ = DW_LNS_extended_op;
+>       *p++ = 1;
+>       *p++ = DW_LNE_end_sequence;
+>       goto done;
+506c663,668
+<   if (l->flags & DWARF2_FLAG_BEGIN_BLOCK)
+---
+>   /* Bias the line delta by the base.  */
+>   tmp = line_delta - DWARF2_LINE_BASE;
+> 
+>   /* If the line increment is out of range of a special opcode, we
+>      must encode it with DW_LNS_advance_line.  */
+>   if (tmp >= DWARF2_LINE_RANGE)
+508,509c670,683
+<       any_output = 1;
+<       out_opcode (DW_LNS_set_basic_block);
+---
+>       *p++ = DW_LNS_advance_line;
+>       p += output_leb128 (p, line_delta, 1);
+> 
+>       /* Prettier, I think, to use DW_LNS_copy instead of a
+> 	 "line +0, addr +0" special opcode.  */
+>       if (addr_delta == 0)
+> 	{
+> 	  *p++ = DW_LNS_copy;
+> 	  goto done;
+> 	}
+> 
+>       line_delta = 0;
+>       tmp = 0 - DWARF2_LINE_BASE;
+>       need_copy = 1;
+512c686,690
+<     if (ls.sm.line != l->line || (l->flags & DWARF2_FLAG_DO_NOT_IGNORE))
+---
+>   /* Bias the opcode by the special opcode base.  */
+>   tmp += DWARF2_LINE_OPCODE_BASE;
+> 
+>   /* Avoid overflow when addr_delta is large.  */
+>   if (addr_delta < 256 + MAX_SPECIAL_ADDR_DELTA)
+514,515c692,694
+<       any_output = 1;
+<       if (saved_frag != ls.frag)
+---
+>       /* Try using a special opcode.  */
+>       opcode = tmp + addr_delta * DWARF2_LINE_RANGE;
+>       if (opcode <= 255)
+517,523c696,706
+< 	  /* If a new frag got allocated (for whatever reason), then
+< 	     deal with it by generating a reference symbol.  Note: no
+< 	     end_sequence needs to be generated because the address did
+< 	     not really decrease (only the reference point changed).  */
+< 	  out_set_addr (addr);
+< 	  ls.sm.addr = addr;
+< 	  ls.frag = saved_frag;
+---
+> 	  *p++ = opcode;
+> 	  goto done;
+> 	}
+> 
+>       /* Try using DW_LNS_const_add_pc followed by special op.  */
+>       opcode = tmp + (addr_delta - MAX_SPECIAL_ADDR_DELTA) * DWARF2_LINE_RANGE;
+>       if (opcode <= 255)
+> 	{
+> 	  *p++ = DW_LNS_const_add_pc;
+> 	  *p++ = opcode;
+> 	  goto done;
+525,530d707
+<       gen_addr_line (l->line - ls.sm.line,
+< 		     (addr - ls.sm.addr) / DWARF2_LINE_MIN_INSN_LENGTH);
+<       ls.sm.basic_block = 0;
+<       ls.sm.line = l->line;
+<       ls.sm.addr = addr;
+<       ls.current.flags &= ~ DWARF2_FLAG_DO_NOT_IGNORE;
+533c710,723
+<   subseg_set (saved_seg, saved_subseg);
+---
+>   /* Otherwise use DW_LNS_advance_pc.  */
+>   *p++ = DW_LNS_advance_pc;
+>   p += output_leb128 (p, addr_delta, 0);
+> 
+>   if (need_copy)
+>     *p++ = DW_LNS_copy;
+>   else
+>     *p++ = tmp;
+> 
+>  done:
+>   assert (p == end);
+> }
+> 
+> /* Handy routine to combine calls to the above two routines.  */
+535,537c725,731
+<   ls.num_line_entries += any_output;
+<   if (any_output)
+<     ls.sm.empty_sequence = 0;
+---
+> static void
+> out_inc_line_addr (line_delta, addr_delta)
+>      int line_delta;
+>      addressT addr_delta;
+> {
+>   int len = size_inc_line_addr (line_delta, addr_delta);
+>   emit_inc_line_addr (line_delta, addr_delta, frag_more (len), len);
+539a734,736
+> /* Generate a variant frag that we can use to relax address/line
+>    increments between fragments of the target segment.  */
+> 
+541c738,789
+< gen_dir_list ()
+---
+> relax_inc_line_addr (line_delta, seg, to_frag, to_ofs, from_frag, from_ofs)
+>      int line_delta;
+>      segT seg;
+>      fragS *to_frag, *from_frag;
+>      addressT to_ofs, from_ofs;
+> {
+>   symbolS *to_sym, *from_sym;
+>   expressionS expr;
+>   int max_chars;
+> 
+>   to_sym = symbol_new (fake_label_name, seg, to_ofs, to_frag);
+>   from_sym = symbol_new (fake_label_name, seg, from_ofs, from_frag);
+> 
+>   expr.X_op = O_subtract;
+>   expr.X_add_symbol = to_sym;
+>   expr.X_op_symbol = from_sym;
+>   expr.X_add_number = 0;
+> 
+>   /* The maximum size of the frag is the line delta with a maximum
+>      sized address delta.  */
+>   max_chars = size_inc_line_addr (line_delta, -DWARF2_LINE_MIN_INSN_LENGTH);
+> 
+>   frag_var (rs_dwarf2dbg, max_chars, max_chars, 1,
+> 	    make_expr_symbol (&expr), line_delta, NULL);
+> }
+> 
+> /* The function estimates the size of a rs_dwarf2dbg variant frag
+>    based on the current values of the symbols.  It is called before
+>    the relaxation loop.  We set fr_subtype to the expected length.  */
+> 
+> int
+> dwarf2dbg_estimate_size_before_relax (frag)
+>      fragS *frag;
+> {
+>   offsetT addr_delta;
+>   int size;
+> 
+>   addr_delta = resolve_symbol_value (frag->fr_symbol, true);
+>   size = size_inc_line_addr (frag->fr_offset, addr_delta);
+> 
+>   frag->fr_subtype = size;
+> 
+>   return size;
+> }
+> 
+> /* This function relaxes a rs_dwarf2dbg variant frag based on the
+>    current values of the symbols.  fr_subtype is the current length
+>    of the frag.  This returns the change in frag length.  */
+> 
+> int
+> dwarf2dbg_relax_frag (frag)
+>      fragS *frag;
+543,544c791,823
+<   char *str, *slash, *dir_list, *dp, *cp;
+<   int i, j, num_dirs;
+---
+>   int old_size, new_size;
+> 
+>   old_size = frag->fr_subtype;
+>   new_size = dwarf2dbg_estimate_size_before_relax (frag);
+> 
+>   return new_size - old_size;
+> }
+> 
+> /* This function converts a rs_dwarf2dbg variant frag into a normal
+>    fill frag.  This is called after all relaxation has been done.
+>    fr_subtype will be the desired length of the frag.  */
+> 
+> void
+> dwarf2dbg_convert_frag (frag)
+>      fragS *frag;
+> {
+>   offsetT addr_diff;
+> 
+>   addr_diff = resolve_symbol_value (frag->fr_symbol, true);
+> 
+>   /* fr_var carries the max_chars that we created the fragment with.
+>      fr_subtype carries the current expected length.  We must, of
+>      course, have allocated enough memory earlier.  */
+>   assert (frag->fr_var >= (int) frag->fr_subtype);
+> 
+>   emit_inc_line_addr (frag->fr_offset, addr_diff,
+> 		      frag->fr_literal + frag->fr_fix, frag->fr_subtype);
+> 
+>   frag->fr_fix += frag->fr_subtype;
+>   frag->fr_type = rs_fill;
+>   frag->fr_var = 0;
+>   frag->fr_offset = 0;
+> }
+546,547c825,826
+<   dir_list = frag_more (0);
+<   num_dirs = 0;
+---
+> /* Generate .debug_line content for the chain of line number entries
+>    beginning at E, for segment SEG.  */
+549c828,843
+<   for (i = 0; i < ls.num_filenames; ++i)
+---
+> static void
+> process_entries (seg, e)
+>      segT seg;
+>      struct line_entry *e;
+> {
+>   unsigned filenum = 1;
+>   unsigned line = 1;
+>   unsigned column = 0;
+>   unsigned flags = DWARF2_LINE_DEFAULT_IS_STMT ? DWARF2_FLAG_BEGIN_STMT : 0;
+>   fragS *frag = NULL;
+>   fragS *last_frag;
+>   addressT frag_ofs = 0;
+>   addressT last_frag_ofs;
+>   struct line_entry *next;
+> 
+>   while (e)
+551,553c845,847
+<       str = ls.file[i].name;
+<       slash = strrchr (str, '/');
+<       if (slash)
+---
+>       int changed = 0;
+> 
+>       if (filenum != e->loc.filenum)
+555,565c849,883
+< 	  *slash = '\0';
+< 	  for (j = 0, dp = dir_list; j < num_dirs; ++j)
+< 	    {
+< 	      if (strcmp (str, dp) == 0)
+< 		{
+< 		  ls.file[i].dir = j + 1;
+< 		  break;
+< 		}
+< 	      dp += strlen (dp);
+< 	    }
+< 	  if (j >= num_dirs)
+---
+> 	  filenum = e->loc.filenum;
+> 	  out_opcode (DW_LNS_set_file);
+> 	  out_uleb128 (filenum);
+> 	  changed = 1;
+> 	}
+> 
+>       if (column != e->loc.column)
+> 	{
+> 	  column = e->loc.column;
+> 	  out_opcode (DW_LNS_set_column);
+> 	  out_uleb128 (column);
+> 	  changed = 1;
+> 	}
+> 
+>       if ((e->loc.flags ^ flags) & DWARF2_FLAG_BEGIN_STMT)
+> 	{
+> 	  flags = e->loc.flags;
+> 	  out_opcode (DW_LNS_negate_stmt);
+> 	  changed = 1;
+> 	}
+> 
+>       if (e->loc.flags & DWARF2_FLAG_BEGIN_BLOCK)
+> 	{
+> 	  out_opcode (DW_LNS_set_basic_block);
+> 	  changed = 1;
+> 	}
+> 
+>       /* Don't try to optimize away redundant entries; gdb wants two
+> 	 entries for a function where the code starts on the same line as
+> 	 the {, and there's no way to identify that case here.  Trust gcc
+> 	 to optimize appropriately.  */
+>       if (1 /* line != e->loc.line || changed */)
+> 	{
+> 	  int line_delta = e->loc.line - line;
+> 	  if (frag == NULL)
+567,571c885,886
+< 	      /* didn't find this directory: append it to the list */
+< 	      size_t size = strlen (str) + 1;
+< 	      cp = frag_more (size);
+< 	      memcpy (cp, str, size);
+< 	      ls.file[i].dir = ++num_dirs;
+---
+> 	      out_set_addr (seg, e->frag, e->frag_ofs);
+> 	      out_inc_line_addr (line_delta, 0);
+573,574c888,896
+< 	  *slash = '/';
+< 	  ls.file[i].name = slash + 1;
+---
+> 	  else if (frag == e->frag)
+> 	    out_inc_line_addr (line_delta, e->frag_ofs - frag_ofs);
+> 	  else
+> 	    relax_inc_line_addr (line_delta, seg, e->frag, e->frag_ofs,
+> 				 frag, frag_ofs);
+> 
+> 	  frag = e->frag;
+> 	  frag_ofs = e->frag_ofs;
+> 	  line = e->loc.line;
+575a898,907
+>       else if (frag == NULL)
+> 	{
+> 	  out_set_addr (seg, e->frag, e->frag_ofs);
+> 	  frag = e->frag;
+> 	  frag_ofs = e->frag_ofs;
+> 	}
+> 
+>       next = e->next;
+>       free (e);
+>       e = next;
+577c909,917
+<   out_byte ('\0');	/* terminate directory list */
+---
+> 
+>   /* Emit a DW_LNE_end_sequence for the end of the section.  */
+>   last_frag = last_frag_for_seg (seg);
+>   last_frag_ofs = get_frag_fix (last_frag);
+>   if (frag == last_frag)
+>     out_inc_line_addr (INT_MAX, last_frag_ofs - frag_ofs);
+>   else
+>     relax_inc_line_addr (INT_MAX, seg, last_frag, last_frag_ofs,
+> 			 frag, frag_ofs);
+579a920,921
+> /* Emit the directory and file tables for .debug_line.  */
+> 
+581c923
+< gen_file_list ()
+---
+> out_file_list ()
+585c927
+<   int i;
+---
+>   unsigned int i;
+587c929,932
+<   for (i = 0; i < ls.num_filenames; ++i)
+---
+>   /* Terminate directory list.  */
+>   out_byte ('\0');
+> 
+>   for (i = 1; i < files_in_use; ++i)
+589c934,940
+<       size = strlen (ls.file[i].name) + 1;
+---
+>       if (files[i].filename == NULL)
+> 	{
+> 	  as_bad (_("unassigned file number %ld"), (long) i);
+> 	  continue;
+> 	}
+> 
+>       size = strlen (files[i].filename) + 1;
+591c942
+<       memcpy (cp, ls.file[i].name, size);
+---
+>       memcpy (cp, files[i].filename, size);
+593c944
+<       out_uleb128 (ls.file[i].dir);	/* directory number */
+---
+>       out_uleb128 (files[i].dir);	/* directory number */
+597c948,950
+<   out_byte (0);		/* terminate filename list */
+---
+> 
+>   /* Terminate filename list.  */
+>   out_byte (0);
+599a953,954
+> /* Emit the collected .debug_line data.  */
+> 
+601,602c956,957
+< print_stats (total_size)
+<      unsigned long total_size;
+---
+> out_debug_line (line_seg)
+>      segT line_seg;
+604,611c959,1012
+<   static const char *opc_name[] =
+<     {
+<       "extended", "copy", "advance_pc", "advance_line", "set_file",
+<       "set_column", "negate_stmt", "set_basic_block", "const_add_pc",
+<       "fixed_advance_pc"
+<     };
+<   size_t i;
+<   int j;
+---
+>   expressionS expr;
+>   symbolS *line_start;
+>   symbolS *prologue_end;
+>   symbolS *line_end;
+>   struct line_seg *s;
+> 
+>   subseg_set (line_seg, 0);
+> 
+>   line_start = symbol_new_now ();
+>   prologue_end = symbol_make (fake_label_name);
+>   line_end = symbol_make (fake_label_name);
+> 
+>   /* Total length of the information for this compilation unit.  */
+>   expr.X_op = O_subtract;
+>   expr.X_add_symbol = line_end;
+>   expr.X_op_symbol = line_start;
+>   expr.X_add_number = -4;
+>   emit_expr (&expr, 4);
+> 
+>   /* Version.  */
+>   out_two (2);
+> 
+>   /* Length of the prologue following this length.  */
+>   expr.X_op = O_subtract;
+>   expr.X_add_symbol = prologue_end;
+>   expr.X_op_symbol = line_start;
+>   expr.X_add_number = - (4 + 2 + 4);
+>   emit_expr (&expr, 4);
+> 
+>   /* Parameters of the state machine.  */
+>   out_byte (DWARF2_LINE_MIN_INSN_LENGTH);
+>   out_byte (DWARF2_LINE_DEFAULT_IS_STMT);
+>   out_byte (DWARF2_LINE_BASE);
+>   out_byte (DWARF2_LINE_RANGE);
+>   out_byte (DWARF2_LINE_OPCODE_BASE);
+> 
+>   /* Standard opcode lengths.  */
+>   out_byte (0);			/* DW_LNS_copy */
+>   out_byte (1);			/* DW_LNS_advance_pc */
+>   out_byte (1);			/* DW_LNS_advance_line */
+>   out_byte (1);			/* DW_LNS_set_file */
+>   out_byte (1);			/* DW_LNS_set_column */
+>   out_byte (0);			/* DW_LNS_negate_stmt */
+>   out_byte (0);			/* DW_LNS_set_basic_block */
+>   out_byte (0);			/* DW_LNS_const_add_pc */
+>   out_byte (1);			/* DW_LNS_fixed_advance_pc */
+> 
+>   out_file_list ();
+> 
+>   set_symbol_value_now (prologue_end);
+> 
+>   /* For each section, emit a statement program.  */
+>   for (s = all_segs; s; s = s->next)
+>     process_entries (s->seg, s->head->head);
+613,614c1014,1015
+<   fprintf (stderr, "Average size: %g bytes/line\n",
+< 	   total_size / (double) ls.num_line_entries);
+---
+>   set_symbol_value_now (line_end);
+> }
+616c1017
+<   fprintf (stderr, "\nStandard opcode histogram:\n");
+---
+> /* Emit data for .debug_aranges.  */
+618,624c1019,1057
+<   for (i = 0; i < sizeof (opc_name)/sizeof (opc_name[0]); ++i)
+<     {
+<       fprintf (stderr, "%s", opc_name[i]);
+<       for (j = strlen (opc_name[i]); j < 16; ++j)
+< 	fprintf (stderr, " ");
+<       fprintf (stderr, ": %u\n", ls.opcode_hist[i]);
+<     }
+---
+> static void
+> out_debug_aranges (aranges_seg, info_seg)
+>      segT aranges_seg;
+>      segT info_seg;
+> {
+>   unsigned int addr_size = sizeof_address;
+>   addressT size, skip;
+>   struct line_seg *s;
+>   expressionS expr;
+>   char *p;
+> 
+>   size = 4 + 2 + 4 + 1 + 1;
+> 
+>   skip = 2 * addr_size - (size & (2 * addr_size - 1));
+>   if (skip == 2 * addr_size)
+>     skip = 0;
+>   size += skip;
+> 
+>   for (s = all_segs; s; s = s->next)
+>     size += 2 * addr_size;
+> 
+>   size += 2 * addr_size;
+> 
+>   subseg_set (aranges_seg, 0);
+> 
+>   /* Length of the compilation unit.  */
+>   out_four (size - 4);
+> 
+>   /* Version.  */
+>   out_two (2);
+> 
+>   /* Offset to .debug_info.  */
+>   expr.X_op = O_symbol;
+>   expr.X_add_symbol = section_symbol (info_seg);
+>   expr.X_add_number = 0;
+>   emit_expr (&expr, 4);
+> 
+>   /* Size of an address (offset portion).  */
+>   out_byte (addr_size);
+626c1059,1060
+<   fprintf (stderr, "\nSpecial opcodes:\naddr\t\t\t\tline skip\n");
+---
+>   /* Size of a segment descriptor.  */
+>   out_byte (0);
+628,631c1062,1064
+<   fprintf (stderr, "skip: ");
+<   for (j = DWARF2_LINE_BASE; j < DWARF2_LINE_BASE + DWARF2_LINE_RANGE; ++j)
+<     fprintf (stderr, "%3d", j);
+<   fprintf (stderr, "\n-----");
+---
+>   /* Align the header.  */
+>   if (skip)
+>     frag_align (ffs (2 * addr_size) - 1, 0, 0);
+633c1066
+<   for (; i < 256; ++i)
+---
+>   for (s = all_segs; s; s = s->next)
+635,639c1068,1088
+<       j = SPECIAL_LINE (i);
+<       if (j == DWARF2_LINE_BASE)
+< 	fprintf (stderr, "\n%4u: ",
+< 		 DWARF2_LINE_MIN_INSN_LENGTH*SPECIAL_ADDR (i));
+<       fprintf (stderr, " %2u", ls.opcode_hist[i]);
+---
+>       fragS *frag;
+>       symbolS *beg, *end;
+> 
+>       frag = first_frag_for_seg (s->seg);
+>       beg = symbol_new (fake_label_name, s->seg, 0, frag);
+>       s->text_start = beg;
+> 
+>       frag = last_frag_for_seg (s->seg);
+>       end = symbol_new (fake_label_name, s->seg, get_frag_fix (frag), frag);
+>       s->text_end = end;
+> 
+>       expr.X_op = O_symbol;
+>       expr.X_add_symbol = beg;
+>       expr.X_add_number = 0;
+>       emit_expr (&expr, addr_size);
+> 
+>       expr.X_op = O_subtract;
+>       expr.X_add_symbol = end;
+>       expr.X_op_symbol = beg;
+>       expr.X_add_number = 0;
+>       emit_expr (&expr, addr_size);
+641c1090,1093
+<   fprintf (stderr, "\n");
+---
+> 
+>   p = frag_more (2 * addr_size);
+>   md_number_to_chars (p, 0, addr_size);
+>   md_number_to_chars (p + addr_size, 0, addr_size);
+644,645c1096,1101
+< void
+< dwarf2_finish ()
+---
+> /* Emit data for .debug_abbrev.  Note that this must be kept in
+>    sync with out_debug_info below.  */
+> 
+> static void
+> out_debug_abbrev (abbrev_seg)
+>      segT abbrev_seg;
+647,650c1103
+<   addressT body_size, total_size, prolog_size;
+<   subsegT saved_subseg;
+<   segT saved_seg;
+<   char *cp;
+---
+>   subseg_set (abbrev_seg, 0);
+652,654c1105,1117
+<   if (!ls.line_seg)
+<     /* no .debug_line segment, no work to do... */
+<     return;
+---
+>   out_uleb128 (1);
+>   out_uleb128 (DW_TAG_compile_unit);
+>   out_byte (DW_CHILDREN_no);
+>   out_abbrev (DW_AT_stmt_list, DW_FORM_data4);
+>   if (all_segs->next == NULL)
+>     {
+>       out_abbrev (DW_AT_low_pc, DW_FORM_addr);
+>       out_abbrev (DW_AT_high_pc, DW_FORM_addr);
+>     }
+>   out_abbrev (DW_AT_comp_dir, DW_FORM_string);
+>   out_abbrev (DW_AT_producer, DW_FORM_string);
+>   out_abbrev (DW_AT_language, DW_FORM_data2);
+>   out_abbrev (0, 0);
+656,657c1119,1161
+<   saved_seg = now_seg;
+<   saved_subseg = now_subseg;
+---
+>   /* Terminate the abbreviations for this compilation unit.  */
+>   out_byte (0);
+> }
+> 
+> /* Emit a description of this compilation unit for .debug_info.  */
+> 
+> static void
+> out_debug_info (info_seg, abbrev_seg, line_seg)
+>      segT info_seg;
+>      segT abbrev_seg;
+>      segT line_seg;
+> {
+>   char producer[128];
+>   char *comp_dir;
+>   expressionS expr;
+>   symbolS *info_start;
+>   symbolS *info_end;
+>   char *p;
+>   int len;
+> 
+>   subseg_set (info_seg, 0);
+> 
+>   info_start = symbol_new_now ();
+>   info_end = symbol_make (fake_label_name);
+> 
+>   /* Compilation Unit length.  */
+>   expr.X_op = O_subtract;
+>   expr.X_add_symbol = info_end;
+>   expr.X_op_symbol = info_start;
+>   expr.X_add_number = -4;
+>   emit_expr (&expr, 4);
+> 
+>   /* DWARF version.  */
+>   out_two (2);
+> 
+>   /* .debug_abbrev offset */
+>   expr.X_op = O_symbol;
+>   expr.X_add_symbol = section_symbol (abbrev_seg);
+>   expr.X_add_number = 0;
+>   emit_expr (&expr, 4);
+> 
+>   /* Target address size.  */
+>   out_byte (sizeof_address);
+659,696c1163,1170
+<   if (!ls.sm.empty_sequence)
+<     out_end_sequence ();
+<   total_size = body_size = frag_now_fix ();
+< 
+<   /* now generate the directory and file lists: */
+<   subseg_set (ls.line_seg, DL_FILES);
+<   gen_dir_list ();
+<   gen_file_list ();
+<   total_size += frag_now_fix ();
+< 
+<   /* and now the header ("statement program prolog", in DWARF2 lingo...) */
+<   subseg_set (ls.line_seg, DL_PROLOG);
+< 
+<   cp = frag_more (15 + DWARF2_LINE_OPCODE_BASE - 1);
+< 
+<   total_size += frag_now_fix ();
+<   prolog_size = total_size - body_size - 10;
+< 
+< # define STUFF(val,size)	md_number_to_chars (cp, val, size); cp += size;
+<   STUFF (total_size - 4, 4);	/* length */
+<   STUFF (2, 2);			/* version */
+<   STUFF (prolog_size, 4);	/* prologue_length */
+<   STUFF (DWARF2_LINE_MIN_INSN_LENGTH, 1);
+<   STUFF (DWARF2_LINE_DEFAULT_IS_STMT, 1);
+<   STUFF (DWARF2_LINE_BASE, 1);
+<   STUFF (DWARF2_LINE_RANGE, 1);
+<   STUFF (DWARF2_LINE_OPCODE_BASE, 1);
+< 
+<   /* standard_opcode_lengths: */
+<   STUFF (0, 1);			/* DW_LNS_copy */
+<   STUFF (1, 1);			/* DW_LNS_advance_pc */
+<   STUFF (1, 1);			/* DW_LNS_advance_line */
+<   STUFF (1, 1);			/* DW_LNS_set_file */
+<   STUFF (1, 1);			/* DW_LNS_set_column */
+<   STUFF (0, 1);			/* DW_LNS_negate_stmt */
+<   STUFF (0, 1);			/* DW_LNS_set_basic_block */
+<   STUFF (0, 1);			/* DW_LNS_const_add_pc */
+<   STUFF (1, 1);			/* DW_LNS_fixed_advance_pc */
+---
+>   /* DW_TAG_compile_unit DIE abbrev */
+>   out_uleb128 (1);
+> 
+>   /* DW_AT_stmt_list */
+>   expr.X_op = O_symbol;
+>   expr.X_add_symbol = section_symbol (line_seg);
+>   expr.X_add_number = 0;
+>   emit_expr (&expr, 4);
+698c1172,1203
+<   subseg_set (saved_seg, saved_subseg);
+---
+>   /* These two attributes may only be emitted if all of the code is
+>      contiguous.  Multiple sections are not that.  */
+>   if (all_segs->next == NULL)
+>     {
+>       /* DW_AT_low_pc */
+>       expr.X_op = O_symbol;
+>       expr.X_add_symbol = all_segs->text_start;
+>       expr.X_add_number = 0;
+>       emit_expr (&expr, sizeof_address);
+> 
+>       /* DW_AT_high_pc */
+>       expr.X_op = O_symbol;
+>       expr.X_add_symbol = all_segs->text_end;
+>       expr.X_add_number = 0;
+>       emit_expr (&expr, sizeof_address);
+>     }
+> 
+>   /* DW_AT_comp_dir */
+>   comp_dir = getpwd ();
+>   len = strlen (comp_dir) + 1;
+>   p = frag_more (len);
+>   memcpy (p, comp_dir, len);
+> 
+>   /* DW_AT_producer */
+>   sprintf (producer, "GNU AS %s", VERSION);
+>   len = strlen (producer) + 1;
+>   p = frag_more (len);
+>   memcpy (p, producer, len);
+> 
+>   /* DW_AT_language.  Yes, this is probably not really MIPS, but the
+>      dwarf2 draft has no standard code for assembler.  */
+>   out_two (DW_LANG_Mips_Assembler);
+700,701c1205
+<   if (flag_debug)
+<     print_stats (total_size);
+---
+>   set_symbol_value_now (info_end);
+705,706c1209
+< dwarf2_directive_file (dummy)
+<      int dummy ATTRIBUTE_UNUSED;
+---
+> dwarf2_finish ()
+708c1211,1212
+<   int len;
+---
+>   segT line_seg;
+>   struct line_seg *s;
+710,712c1214,1226
+<   /* Continue to accept a bare string and pass it off.  */
+<   SKIP_WHITESPACE ();
+<   if (*input_line_pointer == '"')
+---
+>   /* If no debug information was recorded, nothing to do.  */
+>   if (all_segs == NULL && files_in_use <= 1)
+>     return;
+> 
+>   /* Calculate the size of an address for the target machine.  */
+>   sizeof_address = bfd_arch_bits_per_address (stdoutput) / 8;
+> 
+>   /* Create and switch to the line number section.  */
+>   line_seg = subseg_new (".debug_line", 0);
+>   bfd_set_section_flags (stdoutput, line_seg, SEC_READONLY);
+> 
+>   /* For each subsection, chain the debug entries together.  */
+>   for (s = all_segs; s; s = s->next)
+714,715c1228,1235
+<       s_app_file (0);
+<       return;
+---
+>       struct line_subseg *ss = s->head;
+>       struct line_entry **ptail = ss->ptail;
+> 
+>       while ((ss = ss->next) != NULL)
+> 	{
+> 	  *ptail = ss->head;
+> 	  ptail = ss->ptail;
+> 	}
+718c1238,1246
+<   ls.any_dwarf2_directives = 1;
+---
+>   out_debug_line (line_seg);
+> 
+>   /* If this is assembler generated line info, we need .debug_info
+>      and .debug_abbrev sections as well.  */
+>   if (all_segs != NULL && debug_type == DEBUG_DWARF2)
+>     {
+>       segT abbrev_seg;
+>       segT info_seg;
+>       segT aranges_seg;
+720,723c1248,1250
+<   if (debug_type == DEBUG_NONE)
+<     /* Automatically turn on DWARF2 debug info unless something else
+<        has been selected.  */
+<     debug_type = DEBUG_DWARF2;
+---
+>       info_seg = subseg_new (".debug_info", 0);
+>       abbrev_seg = subseg_new (".debug_abbrev", 0);
+>       aranges_seg = subseg_new (".debug_aranges", 0);
+725,726c1252,1254
+<   ls.current.filenum = get_absolute_expression ();
+<   ls.current.filename = demand_copy_C_string (&len);
+---
+>       bfd_set_section_flags (stdoutput, info_seg, SEC_READONLY);
+>       bfd_set_section_flags (stdoutput, abbrev_seg, SEC_READONLY);
+>       bfd_set_section_flags (stdoutput, aranges_seg, SEC_READONLY);
+728c1256,1261
+<   demand_empty_rest_of_line ();
+---
+>       record_alignment (aranges_seg, ffs (2 * sizeof_address) - 1);
+> 
+>       out_debug_aranges (aranges_seg, info_seg);
+>       out_debug_abbrev (abbrev_seg);
+>       out_debug_info (info_seg, abbrev_seg, line_seg);
+>     }
+730a1264
+> #else
+732,733c1266
+< dwarf2_directive_loc (dummy)
+<      int dummy ATTRIBUTE_UNUSED;
+---
+> dwarf2_finish ()
+735c1268
+<   ls.any_dwarf2_directives = 1;
+---
+> }
+737,742c1270,1276
+<   ls.current.filenum = get_absolute_expression ();
+<   SKIP_WHITESPACE ();
+<   ls.current.line = get_absolute_expression ();
+<   SKIP_WHITESPACE ();
+<   ls.current.column = get_absolute_expression ();
+<   demand_empty_rest_of_line ();
+---
+> int
+> dwarf2dbg_estimate_size_before_relax (frag)
+>      fragS *frag ATTRIBUTE_UNUSED;
+> {
+>   as_fatal (_("dwarf2 is not supported for this object file format"));
+>   return 0;
+> }
+744c1278,1284
+<   ls.current.flags = DWARF2_FLAG_BEGIN_STMT | DWARF2_FLAG_DO_NOT_IGNORE;
+---
+> int
+> dwarf2dbg_relax_frag (frag)
+>      fragS *frag ATTRIBUTE_UNUSED;
+> {
+>   as_fatal (_("dwarf2 is not supported for this object file format"));
+>   return 0;
+> }
+746,749c1286,1290
+< #ifndef NO_LISTING
+<   if (listing)
+<     listing_source_line (ls.current.line);
+< #endif
+---
+> void
+> dwarf2dbg_convert_frag (frag)
+>      fragS *frag ATTRIBUTE_UNUSED;
+> {
+>   as_fatal (_("dwarf2 is not supported for this object file format"));
+753,754c1294,1295
+< dwarf2_where (line)
+<      struct dwarf2_line_info *line;
+---
+> dwarf2_emit_insn (size)
+>      int size ATTRIBUTE_UNUSED;
+756,764d1296
+<   if (ls.any_dwarf2_directives)
+<     *line = ls.current;
+<   else
+<     {
+<       as_where (&line->filename, &line->line);
+<       line->filenum = 0;
+<       line->column = 0;
+<       line->flags = DWARF2_FLAG_BEGIN_STMT;
+<     }
+767,768c1299,1304
+< /* Generate a DWARF2 line statement for an
+<    instruction of SIZE bytes in length.  */
+---
+> void
+> dwarf2_directive_file (dummy)
+>      int dummy ATTRIBUTE_UNUSED;
+> {
+>   s_app_file (0);
+> }
+771,772c1307,1308
+< dwarf2_generate_asm_lineno (size)
+<      int size;
+---
+> dwarf2_directive_loc (dummy)
+>      int dummy ATTRIBUTE_UNUSED;
+774,785c1310
+<   bfd_vma addr;
+<   static struct dwarf2_line_info debug_line;
+<   
+<   /* First update the notion of the current source line.  */
+<   dwarf2_where (& debug_line);
+<   
+<   /* We want the offset of the start of this
+<      instruction within the the current frag.  */
+<   addr = frag_now->fr_address + frag_now_fix () - size;
+<   
+<   /* And record the information.  */
+<   dwarf2_gen_line_info (addr, & debug_line);
+---
+>   as_fatal (_("dwarf2 is not supported for this object file format"));
+786a1312
+> #endif /* BFD_ASSEMBLER */
+Index: gas/dwarf2dbg.h
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gas/dwarf2dbg.h,v
+retrieving revision 1.3.90.2
+retrieving revision 1.3.90.3
+diff -r1.3.90.2 -r1.3.90.3
+2c2
+<    Copyright (C) 2001 Free Software Foundation, Inc.
+---
+>    Copyright 1999, 2000 Free Software Foundation, Inc.
+28d27
+< #define DWARF2_FLAG_DO_NOT_IGNORE (1 << 2)	/* so not ignore .loc directive */
+30,37c29,34
+< struct dwarf2_line_info
+<   {
+<     char *filename;
+<     unsigned int filenum;
+<     unsigned int line;
+<     unsigned int column;
+<     unsigned int flags;
+<   };
+---
+> struct dwarf2_line_info {
+>   unsigned int filenum;
+>   unsigned int line;
+>   unsigned int column;
+>   unsigned int flags;
+> };
+62c59
+<    address. */
+---
+>    address.  */
+66,67c63,65
+< /* Must be called after all other input is processed to finish up the
+<    .debug_line section.  */
+---
+> /* Must be called for each generated instruction.  */
+> extern void dwarf2_emit_insn PARAMS ((int));
+> 
+70c68,70
+< extern void dwarf2_generate_asm_lineno PARAMS ((int));
+---
+> extern int dwarf2dbg_estimate_size_before_relax PARAMS ((fragS *));
+> extern int dwarf2dbg_relax_frag PARAMS ((fragS *));
+> extern void dwarf2dbg_convert_frag PARAMS ((fragS *));
+Index: gas/write.c
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gas/write.c,v
+retrieving revision 1.220
+retrieving revision 1.220.102.1
+diff -r1.220 -r1.220.102.1
+530c530,534
+<     case rs_machine_dependent:
+---
+>     case rs_dwarf2dbg:
+>       dwarf2dbg_convert_frag (fragP);
+>       break;
+> 
+>    case rs_machine_dependent:
+2153a2158,2161
+> 	case rs_dwarf2dbg:
+> 	  address += dwarf2dbg_estimate_size_before_relax (fragP);
+> 	  break;
+> 
+2368a2377,2380
+> 	      case rs_dwarf2dbg:
+> 		growth = dwarf2dbg_relax_frag (fragP);
+> 		break;
+> 
+Index: gas/config/tc-arm.c
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gas/config/tc-arm.c,v
+retrieving revision 1.118.2.15.2.18
+retrieving revision 1.118.2.15.2.20
+diff -r1.118.2.15.2.18 -r1.118.2.15.2.20
+6063c6063
+<     inst.reloc.exp.X_add_symbol = find_real_start (inst.reloc.exp.X_add_symbol);
+---
+>       inst.reloc.exp.X_add_symbol = find_real_start (inst.reloc.exp.X_add_symbol);
+7494,7495c7494,7496
+<   if (debug_type == DEBUG_DWARF2)
+<     dwarf2_generate_asm_lineno (inst.size);
+---
+> #ifdef OBJ_ELF
+>   dwarf2_emit_insn (inst.size);
+> #endif
+Index: gas/doc/as.texinfo
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gas/doc/as.texinfo,v
+retrieving revision 1.172.24.2.2.2
+retrieving revision 1.172.24.2.2.3
+diff -r1.172.24.2.2.2 -r1.172.24.2.2.3
+2713,2732c2713,2751
+< There are ten local symbol names, which are re-used throughout the
+< program.  You may refer to them using the names @samp{0} @samp{1}
+< @dots{} @samp{9}.  To define a local symbol, write a label of the form
+< @samp{@b{N}:} (where @b{N} represents any digit).  To refer to the most
+< recent previous definition of that symbol write @samp{@b{N}b}, using the
+< same digit as when you defined the label.  To refer to the next
+< definition of a local label, write @samp{@b{N}f}---where @b{N} gives you
+< a choice of 10 forward references.  The @samp{b} stands for
+< ``backwards'' and the @samp{f} stands for ``forwards''.
+< 
+< Local symbols are not emitted by the current @sc{gnu} C compiler.
+< 
+< There is no restriction on how you can use these labels, but
+< remember that at any point in the assembly you can refer to at most
+< 10 prior local labels and to at most 10 forward local labels.
+< 
+< Local symbol names are only a notation device.  They are immediately
+< transformed into more conventional symbol names before the assembler
+< uses them.  The symbol names stored in the symbol table, appearing in
+< error messages and optionally emitted to the object file have these
+---
+> They create symbols which are guaranteed to be unique over the entire scope of
+> the input source code and which can be referred to by a simple notation.
+> To define a local symbol, write a label of the form @samp{@b{N}:} (where @b{N}
+> represents any positive integer).  To refer to the most recent previous
+> definition of that symbol write @samp{@b{N}b}, using the same number as when
+> you defined the label.  To refer to the next definition of a local label, write
+> @samp{@b{N}f}--- The @samp{b} stands for``backwards'' and the @samp{f} stands
+> for ``forwards''.
+> 
+> There is no restriction on how you can use these labels, and you can reuse them
+> too.  So that it is possible to repeatedly define the same local label (using
+> the same number @samp{@b{N}}), although you can only refer to the most recently
+> defined local label of that number (for a backwards reference) or the next
+> definition of a specific local label for a forward reference.  It is also worth
+> noting that the first 10 local labels (@samp{@b{0:}}@dots{}@samp{@b{9:}}) are
+> implemented in a slightly more efficient manner than the others.
+> 
+> Here is an example:
+> 
+> @smallexample
+> 1:        branch 1f
+> 2:        branch 1b
+> 1:        branch 2f
+> 2:        branch 1b
+> @end smallexample
+> 
+> Which is the equivalent of:
+> 
+> @smallexample
+> label_1:  branch label_3
+> label_2:  branch label_1
+> label_3:  branch label_4
+> label_4:  branch label_3
+> @end smallexample
+> 
+> Local symbol names are only a notational device.  They are immediately
+> transformed into more conventional symbol names before the assembler uses them.
+> The symbol names stored in the symbol table, appearing in error messages and
+> optionally emitted to the object file.  The names are constructed using these
+2737c2756
+< All local labels begin with @samp{L}. Normally both @code{@value{AS}} and
+---
+> All local labels begin with @samp{L}. Normally both @command{@value{AS}} and
+2740c2759
+< @samp{-L} option then @code{@value{AS}} retains these symbols in the
+---
+> @samp{-L} option then @command{@value{AS}} retains these symbols in the
+2744,2752c2763,2769
+< @item @var{digit}
+< If the label is written @samp{0:} then the digit is @samp{0}.
+< If the label is written @samp{1:} then the digit is @samp{1}.
+< And so on up through @samp{9:}.
+< 
+< @item @kbd{C-A}
+< This unusual character is included so you do not accidentally invent
+< a symbol of the same name.  The character has ASCII value
+< @samp{\001}.
+---
+> @item @var{number}
+> This is the number that was used in the local label definition.  So if the
+> label is written @samp{55:} then the number is @samp{55}. 
+> 
+> @item @kbd{C-B}
+> This unusual character is included so you do not accidentally invent a symbol
+> of the same name.  The character has ASCII value of @samp{\002} (control-B).
+2755,2758c2772,2775
+< This is a serial number to keep the labels distinct.  The first
+< @samp{0:} gets the number @samp{1}; The 15th @samp{0:} gets the
+< number @samp{15}; @emph{etc.}.  Likewise for the other labels @samp{1:}
+< through @samp{9:}.
+---
+> This is a serial number to keep the labels distinct.  The first definition of
+> @samp{0:} gets the number @samp{1}.  The 15th definition of @samp{0:} gets the 
+> number @samp{15}, and so on.  Likewise the first definition of @samp{1:} gets
+> the number @samp{1} and its 15th definition gets @samp{15} as well.
+2761,2762c2778,2798
+< For instance, the first @code{1:} is named @code{L1@kbd{C-A}1}, the 44th
+< @code{3:} is named @code{L3@kbd{C-A}44}.
+---
+> So for example, the first @code{1:} is named @code{L1@kbd{C-B}1}, the 44th
+> @code{3:} is named @code{L3@kbd{C-B}44}.
+> 
+> @subheading Dollar Local Labels
+> @cindex dollar local symbols
+> 
+> @code{@value{AS}} also supports an even more local form of local labels called
+> dollar labels.  These labels go out of scope (ie they become undefined) as soon
+> as a non-local label is defined.  Thus they remain valid for only a small
+> region of the input source code.  Normal local labels, by contrast, remain in
+> scope for the entire file, or until they are redefined by another occurrence of
+> the same local label.
+> 
+> Dollar labels are defined in exactly the same way as ordinary local labels,
+> except that instead of being terminated by a colon, they are terminated by a
+> dollar sign.  eg @samp{@b{55$}}.
+> 
+> They can also be distinguished from ordinary local labels by their transformed
+> name which uses ASCII character @samp{\001} (control-A) as the magic character
+> to distinguish them from ordinary labels.  Thus the 5th defintion of @samp{6$}
+> is named @samp{L6@kbd{C-A}5}.
+Index: gas/testsuite/gas/all/cond.d
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gas/testsuite/gas/all/Attic/cond.d,v
+retrieving revision 1.2
+retrieving revision 1.2.372.1
+diff -r1.2 -r1.2.372.1
+15,20c15,20
+<   17[ 	]+.endc
+<   18 0008 0000 ?0000[ 	]+.p2align 5,0
+<   18[ 	]+0000 ?0000 
+<   18[ 	]+0000 ?0000 
+<   18[ 	]+0000 ?0000 
+<   18[ 	]+0000 ?0000 
+---
+>   17 0008 0000 ?0000[ 	]+.endc
+>   17[ 	]+0000 ?0000 
+>   17[ 	]+0000 ?0000 
+>   17[ 	]+0000 ?0000 
+>   17[ 	]+0000 ?0000 
+>   18[ 	]+.p2align 5,0
+Index: gas/testsuite/gas/ieee-fp/x930509a.exp
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gas/testsuite/gas/ieee-fp/x930509a.exp,v
+retrieving revision 1.5
+retrieving revision 1.5.50.1
+diff -r1.5 -r1.5.50.1
+25c25,26
+< if { ![istarget vax*-*-*] && ![istarget *c54x*-*-*] } then {
+---
+> # The ARM uses a different floating point format...
+> if { ![istarget vax*-*-*] && ![istarget *c54x*-*-*] && ![istarget *arm*-*-*] && ![istarget xscale-*-*] } then {
+Index: gcc/ChangeLog
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/ChangeLog,v
+retrieving revision 1.5332.2.25.2.54
+retrieving revision 1.5332.2.25.2.57
+diff -r1.5332.2.25.2.54 -r1.5332.2.25.2.57
+0a1,14
+> 2002-01-22  Nick Clifton  <nickc@cambridge.redhat.com>
+> 
+> 	* config/xscale/xscale.c (arm_override_options): Allow
+> 	-mhard-float even when targetting the XScale.
+> 
+> 	* c-decl.c (start_decl): Catch missing array size.
+> 
+> 2001-10-08  Nick Clifton  <nickc@cambridge.redhat.com>
+> 
+> 	* dwarf2out.c (lookup_filename): If DWARF2_ASM_LINE_DENUG_INFO is
+> 	defined, emit a .file directove for each new file encountered.
+> 	(dwarf2out_line): Remove 'lastfile' and use lookup_filename to
+> 	emit the .file directive.
+> 
+Index: gcc/c-decl.c
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/Attic/c-decl.c,v
+retrieving revision 1.243.22.1
+retrieving revision 1.243.22.1.2.1
+diff -r1.243.22.1 -r1.243.22.1.2.1
+3369c3369,3374
+< 	if (TYPE_SIZE (TREE_TYPE (decl)) != 0)
+---
+> 
+> 	/* This can happen if the array size is an undefined macro.  We already
+> 	   gave a warning, so we don't need another one.  */
+> 	if (TREE_TYPE (decl) == error_mark_node)
+> 	  initialized = 0;
+> 	else if (TYPE_SIZE (TREE_TYPE (decl)) != 0)
+Index: gcc/dwarf2out.c
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/dwarf2out.c,v
+retrieving revision 1.131.12.2
+retrieving revision 1.131.12.3
+diff -r1.131.12.2 -r1.131.12.3
+9790a9791,9793
+>   if (DWARF2_ASM_LINE_DEBUG_INFO)
+>     fprintf (asm_out_file, "\t.file %u \"%s\"\n", last_file_lookup_index, file_name);
+> 
+9809,9819c9812
+< 	  static const char *lastfile;
+< 
+< 	  /* Emit the .file and .loc directives understood by GNU as.  */
+< 	  if (lastfile == 0 || strcmp (filename, lastfile))
+< 	    {
+< 	      if (lastfile == 0)
+< 		ggc_add_string_root ((char **) &lastfile, 1);
+< 
+< 	      fprintf (asm_out_file, "\t.file 0 \"%s\"\n", filename);
+< 	      lastfile = filename;
+< 	    }
+---
+> 	  unsigned file_num = lookup_filename (filename);
+9821c9814,9815
+< 	  fprintf (asm_out_file, "\t.loc 0 %d 0\n", line);
+---
+> 	  /* Emit the .loc directive understood by GNU as.  */
+> 	  fprintf (asm_out_file, "\t.loc %d %d 0\n", file_num, line);
+Index: gcc/version.c
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/version.c,v
+retrieving revision 1.96.22.4.2.6
+retrieving revision 1.96.22.4.2.7
+diff -r1.96.22.4.2.6 -r1.96.22.4.2.7
+1c1
+< char *version_string = "2.9-xscale-010827";
+---
+> char *version_string = "2.96-xscale-010827";
+Index: gcc/config/xscale/xscale.c
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/config/xscale/Attic/xscale.c,v
+retrieving revision 1.1.2.1.2.25
+retrieving revision 1.1.2.1.2.26
+diff -r1.1.2.1.2.25 -r1.1.2.1.2.26
+575,576c575,576
+<       warning ("XScale does not support hardware FP instructions.");
+<       target_flags |= ARM_FLAG_SOFT_FLOAT;
+---
+>       warning ("The XScale does not support hardware FP instructions.");
+>       warning ("You will need to run this code on a system with an FP emulator.");
+Index: gcc/testsuite/gcc.c-torture/execute/20000225-1.x
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/testsuite/gcc.c-torture/execute/Attic/20000225-1.x,v
+retrieving revision 1.1.2.1
+retrieving revision 1.1.2.1.2.1
+diff -r1.1.2.1 -r1.1.2.1.2.1
+3c3,11
+< set torture_execute_xfail "*-*-*"
+---
+> set torture_eval_before_execute {
+> 
+>     set compiler_conditional_xfail_data {
+>         "loop optimiser bug" \
+>         "*-*-*" \
+>         { "-O2" "-O3" "-Os"} \
+>         { "" }
+>         }    
+> }
+Index: gcc/testsuite/gcc.c-torture/execute/991221-1.x
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/testsuite/gcc.c-torture/execute/Attic/991221-1.x,v
+retrieving revision 1.1.2.2
+retrieving revision 1.1.2.2.2.1
+diff -r1.1.2.2 -r1.1.2.2.2.1
+6c6
+<         { "-O2" "-O1" "-O3" "-Os"} \
+---
+>         { "-O1" "-O2" "-O3" "-Os"} \
+Index: gcc/testsuite/gcc.misc-tests/mg.exp
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/testsuite/gcc.misc-tests/mg.exp,v
+retrieving revision 1.15
+retrieving revision 1.15.132.1
+diff -r1.15 -r1.15.132.1
+26c26
+< set compiler_output "mg.o ?: .*mg.c \[ \\\n\]*nonexist.h"
+---
+> set compiler_output "mg.o: \\.*"
+Index: gcc/testsuite/lib/c-torture.exp
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/testsuite/lib/c-torture.exp,v
+retrieving revision 1.76
+retrieving revision 1.71
+diff -r1.76 -r1.71
+1c1
+< # Copyright (C) 1992-1998, 1999, 2000 Free Software Foundation, Inc.
+---
+> # Copyright (C) 1992-1998, 1999 Free Software Foundation, Inc.
+7c7
+< #
+---
+> # 
+12c12
+< #
+---
+> # 
+101c101
+<     global tmpdir tool srcdir output compiler_conditional_xfail_data
+---
+>     global tmpdir tool srcdir output 
+117c117
+< 
+---
+>    
+152c152
+< 
+---
+> 	
+158c158
+< 
+---
+> 	
+191c191
+< 
+---
+> 	
+257c257
+<     global srcdir subdir compiler_conditional_xfail_data
+---
+>     global srcdir subdir
+280c280
+< 
+---
+>    
+301c301
+< 
+---
+> 	
+Index: gcc/testsuite/lib/f-torture.exp
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/testsuite/lib/Attic/f-torture.exp,v
+retrieving revision 1.13
+retrieving revision 1.9
+diff -r1.13 -r1.9
+1c1
+< # Copyright (C) 1992, 1993, 1994, 1995, 1996, 1997, 1998, 2000 Free Software Foundation, Inc.
+---
+> # Copyright (C) 1992, 1993, 1994, 1995, 1996, 1997, 1998 Free Software Foundation, Inc.
+25a26
+>     # FIXME: We should test -g at least once.
+31d31
+< 	{ -O3 -g } \
+92,94d91
+<     # Prune warnings we know are unwanted.
+<     set comp_output [prune_warnings $comp_output]
+< 
+103a101,102
+>     set comp_output [prune_warnings $comp_output]
+> 
+134c133
+<     global tmpdir tool srcdir output compiler_conditional_xfail_data
+---
+>     global tmpdir tool srcdir output 
+172,178d170
+< 
+< 	# torture_execute_before_{compile,execute} can be set by the .x script
+< 	# (if present)
+< 	if [info exists torture_eval_before_compile] {
+<             set ignore_me [eval $torture_eval_before_compile]
+< 	}
+< 
+244,248c236
+< 
+< 	if [info exists torture_eval_before_execute] {
+<             set ignore_me [eval $torture_eval_before_execute]
+< 	}
+< 
+---
+> 	
+287c275
+<     global srcdir subdir compiler_conditional_xfail_data
+---
+>     global srcdir subdir
+327,331d314
+< 	# torture_execute_before_compile is set by the .x script (if present)
+< 	if [info exists torture_eval_before_compile] {
+<             set ignore_me [eval $torture_eval_before_compile]
+< 	}
+< 
+Index: gcc/testsuite/lib/file-format.exp
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/testsuite/lib/file-format.exp,v
+retrieving revision 1.4
+retrieving revision 1.3
+diff -r1.4 -r1.3
+18c18
+< # gcc-bugs@gcc.gnu.org
+---
+> # egcs-bugs@egcs.cygnus.com
+Index: gcc/testsuite/lib/g++-dg.exp
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/testsuite/lib/g++-dg.exp,v
+retrieving revision 1.5
+retrieving revision 1.2
+diff -r1.5 -r1.2
+1c1
+< #   Copyright (C) 1997, 1999, 2000 Free Software Foundation, Inc.
+---
+> #   Copyright (C) 1997, 1999 Free Software Foundation, Inc.
+16a17,19
+> # Please email any bugs, comments, and/or additions to this file to:
+> # bug-g++@prep.ai.mit.edu
+> 
+20,22d22
+< load_lib file-format.exp
+< load_lib target-supports.exp
+< load_lib scanasm.exp
+73d72
+<     set text [prune_gcc_output $text]
+Index: gcc/testsuite/lib/g++.exp
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/testsuite/lib/g++.exp,v
+retrieving revision 1.76
+retrieving revision 1.64.2.1
+diff -r1.76 -r1.64.2.1
+1c1
+< # Copyright (C) 1992, 1993, 1994, 1995, 1996, 1997, 2000, 2001 Free Software Foundation, Inc.
+---
+> # Copyright (C) 1992, 1993, 1994, 1995, 1996, 1997, 2000 Free Software Foundation, Inc.
+16a17,19
+> # Please email any bugs, comments, and/or additions to this file to:
+> # bug-g++@prep.ai.mit.edu
+> 
+24,25d26
+< load_lib prune.exp
+< load_lib gcc-defs.exp
+34d34
+< 
+38d37
+< 
+42,43d40
+<     g++_init
+< 
+69,165d65
+< # g++_include_flags -- provide new version of g++_include_flags
+< # (originally from libgloss.exp) which knows about the gcc tree structure
+< #
+< proc g++_include_flags { paths } {
+<     global srcdir
+<     global HAVE_LIBSTDCXX_V3
+<     global TESTING_IN_BUILD_TREE
+< 
+<     set flags ""
+< 
+<     if { [is_remote host] || ! [info exists TESTING_IN_BUILD_TREE] } {
+<       return "${flags}"
+<     }
+< 
+<     set dir [lookfor_file ${srcdir} libg++]
+<     if { ${dir} != "" } {
+<       append flags "-I${dir} -I${dir}/src "
+<     }
+< 
+<     set gccpath ${paths}
+< 
+<     if { ${HAVE_LIBSTDCXX_V3} } {
+<       set odir_v3 [lookfor_file ${gccpath} libstdc++-v3]
+<       append flags [exec sh ${odir_v3}/testsuite_flags --build-includes]
+<     } else {
+<       set odir_v2 [lookfor_file ${gccpath} libstdc++]
+<       set sdir_v2 [lookfor_file ${srcdir} libstdc++]
+<       append flags "-I${sdir_v2} -I${sdir_v2}/stl "
+<     }
+< 
+<     return "$flags"
+< }
+< 
+< #
+< # g++_link_flags -- provide new version of g++_link_flags
+< # (originally from libgloss.exp) which knows about the gcc tree structure
+< #
+< 
+< proc g++_link_flags { paths } {
+<     global rootme
+<     global srcdir
+<     global ld_library_path
+< 
+<     set gccpath ${paths}
+<     set libio_dir ""
+<     set flags ""
+<     set ld_library_path "."
+< 
+<     if { $gccpath != "" } {
+<       if [file exists "${gccpath}/lib/libstdc++.a"] {
+<           append ld_library_path ":${gccpath}/lib"
+<       }
+<       if [file exists "${gccpath}/libg++/libg++.a"] {
+<           append flags "-L${gccpath}/libg++ "
+<           append ld_library_path ":${gccpath}/libg++"
+<       }
+<       if [file exists "${gccpath}/libstdc++/libstdc++.a"] {
+<           append flags "-L${gccpath}/libstdc++ "
+<           append ld_library_path ":${gccpath}/libstdc++"
+<       }
+<       if [file exists "${gccpath}/libstdc++-v3/src/.libs/libstdc++.a"] {
+<           append flags " -L${gccpath}/libstdc++-v3/src/.libs "
+<           append ld_library_path ":${gccpath}/libstdc++-v3/src/.libs"
+<       }
+<       if [file exists "${gccpath}/libiberty/libiberty.a"] {
+<           append flags "-L${gccpath}/libiberty "
+<       }
+<       if [file exists "${gccpath}/librx/librx.a"] {
+<           append flags "-L${gccpath}/librx "
+<       }
+<       append ld_library_path ":${rootme}"
+<     } else {
+<       global tool_root_dir;
+< 
+<       set libgpp [lookfor_file ${tool_root_dir} libg++];
+<       if { $libgpp != "" } {
+<           append flags "-L${libgpp} ";
+<           append ld_library_path ":${libgpp}"
+<       }
+<       set libstdcpp [lookfor_file ${tool_root_dir} libstdc++];
+<       if { $libstdcpp != "" } {
+<           append flags "-L${libstdcpp} ";
+<           append ld_library_path ":${libstdcpp}"
+<       }
+<       set libiberty [lookfor_file ${tool_root_dir} libiberty];
+<       if { $libiberty != "" } {
+<           append flags "-L${libiberty} ";
+<       }
+<       set librx [lookfor_file ${tool_root_dir} librx];
+<       if { $librx != "" } {
+<           append flags "-L${librx} ";
+<       }
+<     }
+<     return "$flags"
+< }
+< 
+< #
+180d79
+<     global TESTING_IN_BUILD_TREE
+186c85
+< 	    if { [is_remote host] || ! [info exists TESTING_IN_BUILD_TREE] } {
+---
+> 	    if [is_remote host] {
+227,233c126,127
+< 	if [info exists TOOL_OPTIONS] {
+< 	    lappend ALWAYS_CXXFLAGS "additional_flags=[g++_include_flags [get_multilibs ${TOOL_OPTIONS}] ]";
+< 	    lappend ALWAYS_CXXFLAGS "ldflags=[g++_link_flags [get_multilibs ${TOOL_OPTIONS}] ]";
+< 	} else {
+< 	    lappend ALWAYS_CXXFLAGS "additional_flags=[g++_include_flags [get_multilibs] ]";
+< 	    lappend ALWAYS_CXXFLAGS "ldflags=[g++_link_flags [get_multilibs] ]";
+< 	}
+---
+> 	lappend ALWAYS_CXXFLAGS "additional_flags=[g++_include_flags]";
+> 	lappend ALWAYS_CXXFLAGS "ldflags=[g++_link_flags]";
+242c136
+<     lappend ALWAYS_CXXFLAGS "additional_flags=-fmessage-length=0"
+---
+>     # lappend ALWAYS_CXXFLAGS "additional_flags={-fmessage-length=0}"
+249,251d142
+< #
+< # g++_target_compile -- compile a source file
+< #
+268c159
+<     set options [concat $gpp_compile_options $options]
+---
+>     set options [concat $options $gpp_compile_options]
+270c161
+<     set options [concat "$ALWAYS_CXXFLAGS" $options];
+---
+>     set options [concat $options "$ALWAYS_CXXFLAGS"];
+281,289c172,173
+< #
+< # g++_set_ld_library_path --
+< # On IRIX 6, we have to set variables akin to LD_LIBRARY_PATH, but
+< # called LD_LIBRARYN32_PATH (for the N32 ABI) and LD_LIBRARY64_PATH
+< # (for the 64-bit ABI).  The right way to do this would be to modify
+< # unix.exp -- but that's not an option since it's part of DejaGNU
+< # proper, so we do it here, by trickery.  We really only need to do 
+< # this on IRIX, but it shouldn't hurt to do it anywhere else.
+< #
+---
+> proc g++_exit { args } {
+>     global gluefile;
+291,293c175,178
+< proc ${tool}_set_ld_library_path { name element op } {
+<   setenv LD_LIBRARYN32_PATH [getenv LD_LIBRARY_PATH]
+<   setenv LD_LIBRARY64_PATH [getenv LD_LIBRARY_PATH]
+---
+>     if [info exists gluefile] {
+> 	file_on_build delete $gluefile;
+> 	unset gluefile;
+>     }
+296c181,183
+< trace variable env(LD_LIBRARY_PATH) w ${tool}_set_ld_library_path
+---
+> # If this is an older version of dejagnu (without runtest_file_p),
+> # provide one and assume the old syntax: foo1.exp bar1.c foo2.exp bar2.c.
+> # This can be deleted after the next dejagnu release.
+298,300c185,196
+< #
+< # ${tool}_option_help
+< #
+---
+> if { [info procs runtest_file_p] == "" } then {
+>     proc runtest_file_p { runtests testcase } {
+> 	if { $runtests != "" && [regexp "\[.\]\[cC\]" $runtests] } then {
+> 	    if { [lsearch $runtests [file tail $testcase]] >= 0 } then {
+> 		return 1
+> 	    } else {
+> 		return 0
+> 	    }
+> 	}
+> 	return 1
+>     }
+> }
+302,303c198,203
+< proc ${tool}_option_help { } {
+<     send_user " --additional_options,OPTIONS\t\tUse OPTIONS to compile the testcase files. OPTIONS should be comma-separated.\n"
+---
+> # Provide a definition of this if missing (delete after next dejagnu release).
+> 
+> if { [info procs prune_warnings] == "" } then {
+>     proc prune_warnings { text } {
+> 	return $text
+>     }
+305a206,208
+> # Utility used by mike-g++.exp and old-dejagnu.exp.
+> # Check the compiler(/assembler/linker) output for text indicating that
+> # the testcase should be marked as "unsupported".
+307,308c210,225
+< # ${tool}_option_proc
+< #
+---
+> # When dealing with a large number of tests, it's difficult to weed out the
+> # ones that are too big for a particular cpu (eg: 16 bit with a small amount
+> # of memory).  There are various ways to deal with this.  Here's one.
+> # Fortunately, all of the cases where this is likely to happen will be using
+> # gld so we can tell what the error text will look like.
+> 
+> proc ${tool}_check_unsupported_p { output } {
+>     if [regexp "(^|\n)\[^\n\]*: region \[^\n\]* is full" $output] {
+> 	return "memory full"
+>     }
+>     return ""
+> }
+> 
+> proc ${tool}_option_help { } {
+>     send_user "--additional_options,OPTIONS\t\tUse OPTIONS to compile the testcase files. OPTIONS should be comma-separated."
+> }
+Index: gcc/testsuite/lib/g77.exp
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/testsuite/lib/Attic/g77.exp,v
+retrieving revision 1.12
+retrieving revision 1.9
+diff -r1.12 -r1.9
+16a17,19
+> # Please email any bugs, comments, and/or additions to this file to:
+> # bug-g77@prep.ai.mit.edu
+> 
+27,28d29
+< load_lib gcc-defs.exp
+< 
+155a157,274
+> #
+> # g77_pass -- utility to record a testcase passed
+> #
+> 
+> proc g77_pass { testcase cflags } {
+>     if { "$cflags" == "" } {
+> 	pass "$testcase"
+>     } else {
+> 	pass "$testcase, $cflags"
+>     }
+> }
+> 
+> #
+> # g77_fail -- utility to record a testcase failed
+> #
+> 
+> proc g77_fail { testcase cflags } {
+>     if { "$cflags" == "" } {
+> 	fail "$testcase"
+>     } else {
+> 	fail "$testcase, $cflags"
+>     }
+> }
+> 
+> #
+> # g77_finish -- called at the end of every .exp script that calls g77_init
+> #
+> # The purpose of this proc is to hide all quirks of the testing environment
+> # from the testsuites.  It also exists to undo anything that g77_init did
+> # (that needs undoing).
+> #
+> 
+> proc g77_finish { } {
+>     # The testing harness apparently requires this.
+>     global errorInfo;
+> 
+>     if [info exists errorInfo] then {
+> 	unset errorInfo
+>     }
+> 
+>     # Might as well reset these (keeps our caller from wondering whether
+>     # s/he has to or not).
+>     global prms_id bug_id
+>     set prms_id 0
+>     set bug_id 0
+> }
+> 
+> proc g77_exit { } {
+>     global gluefile;
+> 
+>     if [info exists gluefile] {
+> 	file_on_build delete $gluefile;
+> 	unset gluefile;
+>     }
+> }
+>     
+> # If this is an older version of dejagnu (without runtest_file_p),
+> # provide one and assume the old syntax: foo1.exp bar1.c foo2.exp bar2.c.
+> # This can be deleted after next dejagnu release.
+> 
+> if { [info procs runtest_file_p] == "" } then {
+>     proc runtest_file_p { runtests testcase } {
+> 	if { $runtests != "" && [regexp "\[.\]\[cC\]" $runtests] } then {
+> 	    if { [lsearch $runtests [file tail $testcase]] >= 0 } then {
+> 		return 1
+> 	    } else {
+> 		return 0
+> 	    }
+> 	}
+> 	return 1
+>     }
+> }
+> 
+> # Provide a definition of this if missing (delete after next dejagnu release).
+> 
+> if { [info procs prune_warnings] == "" } then {
+>     proc prune_warnings { text } {
+> 	return $text
+>     }
+> }
+> 
+> # Utility used by mike-gcc.exp and c-torture.exp.
+> # Check the compiler(/assembler/linker) output for text indicating that
+> # the testcase should be marked as "unsupported".
+> #
+> # When dealing with a large number of tests, it's difficult to weed out the
+> # ones that are too big for a particular cpu (eg: 16 bit with a small amount
+> # of memory).  There are various ways to deal with this.  Here's one.
+> # Fortunately, all of the cases where this is likely to happen will be using
+> # gld so we can tell what the error text will look like.
+> 
+> proc ${tool}_check_unsupported_p { output } {
+>     if [regexp "(^|\n)\[^\n\]*: region \[^\n\]* is full" $output] {
+> 	return "memory full"
+>     }
+>     return ""
+> }
+> 
+> # Prune messages from g77 that aren't useful.
+> 
+> proc prune_g77_output { text } {
+>     #send_user "Before:$text\n"
+>     regsub -all "(^|\n)\[^\n\]*: In (function|method) \[^\n\]*" $text "" text
+>     regsub -all "(^|\n)\[^\n\]*: At top level:\[^\n\]*" $text "" text
+> 
+>     # It would be nice to avoid passing anything to g77 that would cause it to
+>     # issue these messages (since ignoring them seems like a hack on our part),
+>     # but that's too difficult in the general case.  For example, sometimes
+>     # you need to use -B to point g77 at crt0.o, but there are some targets
+>     # that don't have crt0.o.
+>     regsub -all "(^|\n)\[^\n\]*file path prefix \[^\n\]* never used" $text "" text
+>     regsub -all "(^|\n)\[^\n\]*linker input file unused since linking not done" $text "" text
+> 
+>     #send_user "After:$text\n"
+> 
+>     return $text
+> }
+> 
+Index: gcc/testsuite/lib/gcc-dg.exp
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/testsuite/lib/gcc-dg.exp,v
+retrieving revision 1.23
+retrieving revision 1.17
+diff -r1.23 -r1.17
+1c1
+< #   Copyright (C) 1997, 1999, 2000 Free Software Foundation, Inc.
+---
+> #   Copyright (C) 1997, 1999 Free Software Foundation, Inc.
+16a17,21
+> # Please email any bugs, comments, and/or additions to this file to:
+> # bug-gcc@prep.ai.mit.edu
+> 
+> # Define gcc callbacks for dg.exp.
+> 
+20,54d24
+< load_lib scanasm.exp
+< load_lib prune.exp
+< 
+< if ![info exists TORTURE_OPTIONS] {
+<     # It is theoretically beneficial to group all of the O2/O3 options together,
+<     # as in many cases the compiler will generate identical executables for
+<     # all of them--and the c-torture testsuite will skip testing identical
+<     # executables multiple times.
+<     # Also note that -finline-functions is explicitly included in one of the
+<     # items below, even though -O3 is also specified, because some ports may
+<     # choose to disable inlining functions by default, even when optimizing.
+<     set TORTURE_OPTIONS [list \
+< 	{ -O0 } \
+< 	{ -O1 } \
+< 	{ -O2 } \
+< 	{ -O3 -fomit-frame-pointer } \
+< 	{ -O3 -fomit-frame-pointer -funroll-loops } \
+< 	{ -O3 -fomit-frame-pointer -funroll-all-loops -finline-functions } \
+< 	{ -O3 -g } \
+< 	{ -Os } ]
+< }
+< 
+< 
+< # Split TORTURE_OPTIONS into two choices: one for testcases with loops and
+< # one for testcases without loops.
+< 
+< set torture_with_loops $TORTURE_OPTIONS
+< set torture_without_loops ""
+< foreach option $TORTURE_OPTIONS {
+<     if ![string match "*loop*" $option] {
+< 	lappend torture_without_loops $option
+<     }
+< }
+< 
+< # Define gcc callbacks for dg.exp.
+102a73
+> 
+116,162d86
+< 
+< # Utility routines.
+< 
+< #
+< # search_for -- looks for a string match in a file
+< #
+< proc search_for { file pattern } {
+<     set fd [open $file r]
+<     while { [gets $fd cur_line]>=0 } {
+< 	if [string match "*$pattern*" $cur_line] then {
+< 	    close $fd
+< 	    return 1
+< 	}
+<     }
+<     close $fd
+<     return 0
+< }
+< 
+< # Modified dg-runtest that can cycle through a list of optimization options
+< # as c-torture does.
+< proc gcc-dg-runtest { testcases default-extra-flags } {
+<     global runtests
+< 
+<     foreach test $testcases {
+< 	# If we're only testing specific files and this isn't one of 
+< 	# them, skip it.
+< 	if ![runtest_file_p $runtests $test] {
+< 	    continue
+<         }
+< 
+< 	# Look for a loop within the source code - if we don't find one,
+< 	# don't pass -funroll[-all]-loops.
+< 	global torture_with_loops torture_without_loops
+< 	if [expr [search_for $test "for*("]+[search_for $test "while*("]] {
+< 	    set option_list $torture_with_loops
+< 	} else {
+< 	    set option_list $torture_without_loops
+< 	}
+< 
+< 	set nshort [file tail [file dirname $test]]/[file tail $test]
+< 
+< 	foreach flags $option_list {
+< 	    verbose "Testing $nshort, $flags" 1
+< 	    dg-test $test $flags ${default-extra-flags}
+< 	}
+<     }
+< }
+Index: gcc/testsuite/lib/gcc.exp
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/testsuite/lib/gcc.exp,v
+retrieving revision 1.70
+retrieving revision 1.71
+diff -r1.70 -r1.71
+146a147,149
+>     if [target_info exists gcc,timeout] {
+> 	lappend options "timeout=[target_info gcc,timeout]"
+>     }
+Index: gcc/testsuite/lib/mike-g++.exp
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/testsuite/lib/mike-g++.exp,v
+retrieving revision 1.56
+retrieving revision 1.55
+diff -r1.56 -r1.55
+18a19,21
+> # Please email any bugs, comments, and/or additions to this file to:
+> # bug-g++@prep.ai.mit.edu
+> 
+Index: gcc/testsuite/lib/mike-gcc.exp
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/testsuite/lib/mike-gcc.exp,v
+retrieving revision 1.27
+retrieving revision 1.26
+diff -r1.27 -r1.26
+18a19,21
+> # Please email any bugs, comments, and/or additions to this file to:
+> # bug-gcc@prep.ai.mit.edu
+> 
+Index: gcc/testsuite/lib/objc.exp
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/testsuite/lib/objc.exp,v
+retrieving revision 1.6
+retrieving revision 1.2
+diff -r1.6 -r1.2
+1,2c1
+< # Copyright (C) 1992, 1993, 1994, 1996, 1997, 2000, 2001
+< # Free Software Foundation, Inc.
+---
+> # Copyright (C) 1992, 1993, 1994, 1996, 1997 Free Software Foundation, Inc.
+117d115
+<     global rootme;
+122d119
+<     global ld_library_path
+124d120
+<     set ld_library_path ".:${rootme}"
+126d121
+< 
+148c143
+<     set libobjc_dir [lookfor_file ${objcpath} libobjc/.libs/libobjc.a]
+---
+>     set libobjc_dir [lookfor_file ${objcpath} libobjc/libobjc.a]
+150,151c145
+< 	set libobjc_dir [file dirname ${libobjc_dir}]
+< 	set objc_link_flags "-L${libobjc_dir}"
+---
+> 	set objc_link_flags "-L[file dirname ${libobjc_dir}]"
+153d146
+< 	append ld_library_path ":${libobjc_dir}"
+240,253d232
+< # On IRIX 6, we have to set variables akin to LD_LIBRARY_PATH, but
+< # called LD_LIBRARYN32_PATH (for the N32 ABI) and LD_LIBRARY64_PATH
+< # (for the 64-bit ABI).  The right way to do this would be to modify
+< # unix.exp -- but that's not an option since it's part of DejaGNU
+< # proper, so we do it here, by trickery.  We really only need to do 
+< # this on IRIX, but it shouldn't hurt to do it anywhere else.
+< 
+< proc ${tool}_set_ld_library_path { name element op } {
+<   setenv LD_LIBRARYN32_PATH [getenv LD_LIBRARY_PATH]
+<   setenv LD_LIBRARY64_PATH [getenv LD_LIBRARY_PATH]
+< }
+< 
+< trace variable env(LD_LIBRARY_PATH) w ${tool}_set_ld_library_path
+< 
+Index: gcc/testsuite/lib/old-dejagnu.exp
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/testsuite/lib/Attic/old-dejagnu.exp,v
+retrieving revision 1.66
+retrieving revision 1.63
+diff -r1.66 -r1.63
+1c1
+< # Copyright (C) 1988, 90, 91, 92, 1994, 1996, 1997, 2000, 2001 Free Software Foundation, Inc.
+---
+> # Copyright (C) 1988, 90, 91, 92, 1994, 1996, 1997 Free Software Foundation, Inc.
+16a17,19
+> # Please email any bugs, comments, and/or additions to this file to:
+> # bug-g++@prep.ai.mit.edu
+> 
+236c239
+<     set output "$tmpdir/$output.exe";
+---
+>     set output "$tmpdir/$output";
+425c428
+<     if [regexp "Internal (compiler )?error" $comp_output] then {
+---
+>     if [string match "*Internal compiler error*" $comp_output] then {
+526c529
+<     regsub -all "(^|\n)\[^\n\]*: In (\[^\n\]*function|method|\[^\n\]*structor) \[^\n\]*" $comp_output "" comp_output
+---
+>     regsub -all "(^|\n)\[^\n\]*: In (function|method) \[^\n\]*" $comp_output "" comp_output
+529c532
+<     regsub -all "(^|\n)\[^\n\]*: At (top level|global scope):\[^\n\]*" $comp_output "" comp_output
+---
+>     regsub -all "(^|\n)\[^\n\]*: At top level:\[^\n\]*" $comp_output "" comp_output
+577,579d579
+<     } else {
+<       verbose "deleting $output"
+<       remote_file build delete $output
+581a582,583
+>     verbose "deleting $output"
+>     remote_file build delete $output
+Index: gcc/testsuite/lib/target-supports.exp
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/gcc/testsuite/lib/target-supports.exp,v
+retrieving revision 1.4
+retrieving revision 1.2
+diff -r1.4 -r1.2
+1c1
+< #   Copyright (C) 1999, 2001 Free Software Foundation, Inc.
+---
+> #   Copyright (C) 1999 Free Software Foundation, Inc.
+30d29
+<     global target_triplet
+39,44d37
+<     # DEC OSF/1/Digital UNIX/Tru64 UNIX supports it
+< 
+<     if { [regexp "alpha.*osf.*" $target_triplet] } {
+< 	return 1
+<     }
+< 
+95,100c88
+< 		if [regexp "only weak aliases are supported" $lines] {
+< 		verbose "check_alias_available  target supports only weak aliases" 2
+< 		set alias_available_saved no
+< 		} else {
+< 		    set alias_available_saved dontknow
+< 		}
+---
+> 		set alias_available_saved dontknow
+Index: ld/ChangeLog
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/ld/ChangeLog,v
+retrieving revision 1.1429.12.1
+retrieving revision 1.1429.12.2
+diff -r1.1429.12.1 -r1.1429.12.2
+0a1,7
+> 2002-01-02  Nick Clifton  <nickc@cambridge.redhat.com>
+> 
+> 	* emultempl/armelf.em: Import changes to *_place_orphan() function
+> 	from devo in order to solve case 106874.
+> 	* ldlang.c: Ditto.
+> 	* ldlang.h: Ditto.
+> 
+Index: ld/ldlang.c
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/ld/ldlang.c,v
+retrieving revision 1.285
+retrieving revision 1.285.44.1
+diff -r1.285 -r1.285.44.1
+61d60
+< static lang_statement_list_type lang_output_section_statement;
+163a163
+> lang_statement_list_type lang_output_section_statement;
+3763c3763
+< void
+---
+> lang_output_section_statement_type *
+3780a3781,3782
+>   if (os->addr_tree == (etree_type *) NULL)
+>     os->addr_tree = address_exp;
+3782,3793d3783
+< 
+<   /* Add this statement to tree */
+<   /*  add_statement(lang_output_section_statement_enum,
+<       output_section_statement);*/
+<   /* Make next things chain into subchain of this */
+< 
+<   if (os->addr_tree ==
+<       (etree_type *) NULL)
+<   {
+<     os->addr_tree =
+<      address_exp;
+<   }
+3802,3808c3792,3797
+<   os->subsection_alignment = topower(
+<    exp_get_value_int(subalign, -1,
+< 		     "subsection alignment",
+< 		     0));
+<   os->section_alignment = topower(
+<    exp_get_value_int(align, -1,
+< 		     "section alignment", 0));
+---
+>   os->subsection_alignment = topower
+>     (exp_get_value_int (subalign, -1,
+> 			"subsection alignment", 0));
+>   os->section_alignment = topower
+>     (exp_get_value_int (align, -1,
+> 			"section alignment", 0));
+3811c3800
+< 
+---
+>   return os;
+Index: ld/ldlang.h
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/ld/ldlang.h,v
+retrieving revision 1.68
+retrieving revision 1.68.44.1
+diff -r1.68 -r1.68.44.1
+374a375
+> extern lang_statement_list_type lang_output_section_statement;
+392c393
+< extern void lang_enter_output_section_statement
+---
+> extern lang_output_section_statement_type * lang_enter_output_section_statement
+Index: ld/emultempl/armelf.em
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/ld/emultempl/armelf.em,v
+retrieving revision 1.14
+retrieving revision 1.14.50.1
+diff -r1.14 -r1.14.50.1
+783,784c783
+< /* Place an orphan section.  We use this to put random SHF_ALLOC
+<    sections in the right segment.  */
+---
+> /* A variant of lang_output_section_find.  Used by place_orphan.  */
+786,793c785,880
+< static asection *hold_section;
+< static lang_output_section_statement_type *hold_use;
+< static lang_output_section_statement_type *hold_text;
+< static lang_output_section_statement_type *hold_rodata;
+< static lang_output_section_statement_type *hold_data;
+< static lang_output_section_statement_type *hold_bss;
+< static lang_output_section_statement_type *hold_rel;
+< static lang_output_section_statement_type *hold_interp;
+---
+> static lang_output_section_statement_type *
+> output_rel_find ()
+> {
+>   lang_statement_union_type *u;
+>   lang_output_section_statement_type *lookup;
+> 
+>   for (u = lang_output_section_statement.head;
+>        u != (lang_statement_union_type *) NULL;
+>        u = lookup->next)
+>     {
+>       lookup = &u->output_section_statement;
+>       if (strncmp (".rel", lookup->name, 4) == 0
+> 	  && lookup->bfd_section != NULL
+> 	  && (lookup->bfd_section->flags & SEC_ALLOC) != 0)
+> 	{
+> 	  return lookup;
+> 	}
+>     }
+>   return (lang_output_section_statement_type *) NULL;
+> }
+> 
+> /* Find the last output section before given output statement.
+>    Used by place_orphan.  */
+> 
+> static asection *
+> output_prev_sec_find (os)
+>      lang_output_section_statement_type *os;
+> {
+>   asection *s = (asection *) NULL;
+>   lang_statement_union_type *u;
+>   lang_output_section_statement_type *lookup;
+> 
+>   for (u = lang_output_section_statement.head;
+>        u != (lang_statement_union_type *) NULL;
+>        u = lookup->next)
+>     {
+>       lookup = &u->output_section_statement;
+>       if (lookup == os)
+> 	return s;
+> 
+>       if (lookup->bfd_section != NULL && lookup->bfd_section->owner != NULL)
+> 	s = lookup->bfd_section;
+>     }
+> 
+>   return NULL;
+> }
+> 
+> /* Invent a section name that is unique in ABFD by tacking
+>    a dot and a digit suffix onto the original TEMPLAT.  If
+>    COUNT is non-NULL, then it specifies the first number
+>    tried as a suffix to generate a unique name.  The value
+>    pointed to by COUNT will be incremented in this case.  */
+> 
+> char *
+> bfd_get_unique_section_name (abfd, templat, count)
+>      bfd * abfd;
+>      const char * templat;
+>      int * count;
+> {
+>   int num;
+>   unsigned int len;
+>   char  *sname;
+> 
+>   len = strlen (templat);
+>   sname = bfd_malloc ((bfd_size_type) len + 8);
+>   if (sname == NULL)
+>     return NULL;
+>   strcpy (sname, templat);
+>   num = 1;
+>   if (count != NULL)
+>     num = * count;
+> 
+>   do
+>     {
+>       /* If we have a million sections, something is badly wrong.  */
+>       if (num > 999999)
+> 	abort ();
+>       sprintf (sname + len, ".%d", num++);
+>     }
+>   while (bfd_get_section_by_name (abfd, sname) != NULL);
+> 
+>   if (count != NULL)
+>     *count = num;
+> 
+>   return sname;
+> }
+> 
+> /* Place an orphan section.  We use this to put
+>    random SHF_ALLOC sections in the right segment.  */
+> 
+> struct orphan_save
+> {
+>   lang_output_section_statement_type *os;
+>   asection **section;
+>   lang_statement_union_type **stmt;
+> };
+795d881
+< /*ARGSUSED*/
+801,802c887,895
+<   lang_output_section_statement_type *place;
+<   asection *snew, **pps;
+---
+>   static struct orphan_save hold_text;
+>   static struct orphan_save hold_rodata;
+>   static struct orphan_save hold_data;
+>   static struct orphan_save hold_bss;
+>   static struct orphan_save hold_rel;
+>   static struct orphan_save hold_interp;
+>   static struct orphan_save hold_sdata;
+>   static int count = 1;
+>   struct orphan_save *place;
+806c899
+<   const char *secname, *ps;
+---
+>   const char *secname;
+807a901
+>   const char *ps = NULL;
+810,811c904
+<   if ((s->flags & SEC_ALLOC) == 0)
+<     return false;
+---
+>   secname = bfd_get_section_name (s->owner, s);
+814,816c907
+<   hold_section = s;
+<   hold_use = NULL;
+<   lang_for_each_statement (gld${EMULATION_NAME}_place_section);
+---
+>   os = lang_output_section_find (secname);
+818c909,912
+<   if (hold_use != NULL)
+---
+>   if (os != NULL
+>       && (os->bfd_section == NULL
+> 	  || ((s->flags ^ os->bfd_section->flags)
+> 	      & (SEC_LOAD | SEC_ALLOC)) == 0))
+820,821c914,916
+<       /* We have already placed a section with this name.  */
+<       wild_doit (&hold_use->children, s, hold_use, file);
+---
+>       /* We already have an output section statement with this
+> 	 name, and its bfd section, if any, has compatible flags.  */
+>       wild_doit (&os->children, s, os, file);
+825c920,921
+<   secname = bfd_get_section_name (s->owner, s);
+---
+>   if (hold_text.os == NULL)
+>     hold_text.os = lang_output_section_find (".text");
+832c928
+<       && hold_text != NULL)
+---
+>       && hold_text.os != NULL)
+834c930
+<       wild_doit (&hold_text->children, s, hold_text, file);
+---
+>       wild_doit (&hold_text.os->children, s, hold_text.os, file);
+843c939,941
+<   place = NULL;
+---
+> #define HAVE_SECTION(hold, name) \
+> (hold.os != NULL || (hold.os = lang_output_section_find (name)) != NULL)
+> 
+845c943,951
+<     return false;
+---
+>     {
+>       if (s->output_section == NULL)
+> 	s->output_section = bfd_abs_section_ptr;
+>       return true;
+>     }
+> 
+>   place = NULL;
+>   if ((s->flags & SEC_ALLOC) == 0)
+>     ;
+847,849c953,955
+<       && strncmp (secname, ".note", 4) == 0
+<       && hold_interp != NULL)
+<     place = hold_interp;
+---
+> 	   && strncmp (secname, ".note", 5) == 0
+> 	   && HAVE_SECTION (hold_interp, ".interp"))
+>     place = &hold_interp;
+851,852c957,958
+< 	   && hold_bss != NULL)
+<     place = hold_bss;
+---
+> 	   && HAVE_SECTION (hold_bss, ".bss"))
+>     place = &hold_bss;
+854,855c960,961
+< 	   && hold_data != NULL)
+<     place = hold_data;
+---
+> 	   && HAVE_SECTION (hold_data, ".data"))
+>     place = &hold_data;
+857,867c963,973
+< 	   && hold_rel != NULL)
+<     place = hold_rel;
+<   else if ((s->flags & SEC_CODE) == 0
+< 	   && (s->flags & SEC_READONLY) != 0
+< 	   && hold_rodata != NULL)
+<     place = hold_rodata;
+<   else if ((s->flags & SEC_READONLY) != 0
+< 	   && hold_text != NULL)
+<     place = hold_text;
+<   if (place == NULL)
+<     return false;
+---
+> 	   && (hold_rel.os != NULL
+> 	       || (hold_rel.os = output_rel_find ()) != NULL))
+>     place = &hold_rel;
+>   else if ((s->flags & (SEC_CODE | SEC_READONLY)) == SEC_READONLY
+> 	   && HAVE_SECTION (hold_rodata, ".rodata"))
+>     place = &hold_rodata;
+>   else if ((s->flags & (SEC_CODE | SEC_READONLY)) == (SEC_CODE | SEC_READONLY)
+> 	   && hold_text.os != NULL)
+>     place = &hold_text;
+> 
+> #undef HAVE_SECTION
+871c977
+<      loadable or allocateable characteristics.  */
+---
+>      loadable or allocatable characteristics.  */
+875,890c981,985
+<       unsigned int len;
+<       char *newname;
+<       unsigned int i;
+< 
+<       len = strlen (outsecname);
+<       newname = xmalloc (len + 5);
+<       strcpy (newname, outsecname);
+<       i = 0;
+<       do
+< 	{
+< 	  sprintf (newname + len, "%d", i);
+< 	  ++i;
+< 	}
+<       while (bfd_get_section_by_name (output_bfd, newname) != NULL);
+< 
+<       outsecname = newname;
+---
+>       outsecname = bfd_get_unique_section_name (output_bfd,
+> 						outsecname,
+> 						&count);
+>       if (outsecname == NULL)
+> 	einfo ("%F%P: place_orphan failed: %E\n");
+893,899c988,995
+<   /* Create the section in the output file, and put it in the right
+<      place.  This shuffling is to make the output file look neater.  */
+<   snew = bfd_make_section (output_bfd, outsecname);
+<   if (snew == NULL)
+<       einfo ("%P%F: output format %s cannot represent section called %s\n",
+< 	     output_bfd->xvec->name, outsecname);
+<   if (place->bfd_section != NULL)
+---
+>   /* Start building a list of statements for this section.
+>      First save the current statement pointer.  */
+>   old = stat_ptr;
+> 
+>   /* If we have found an appropriate place for the output section
+>      statements for this orphan, add them to our own private list,
+>      inserting them later into the global statement list.  */
+>   if (place != NULL)
+901,905c997,998
+<       for (pps = &output_bfd->sections; *pps != snew; pps = &(*pps)->next)
+< 	;
+<       *pps = snew->next;
+<       snew->next = place->bfd_section->next;
+<       place->bfd_section->next = snew;
+---
+>       stat_ptr = &add;
+>       lang_list_init (stat_ptr);
+908,918c1001
+<   /* Start building a list of statements for this section.  */
+<   old = stat_ptr;
+<   stat_ptr = &add;
+<   lang_list_init (stat_ptr);
+< 
+<   /* If the name of the section is representable in C, then create
+<      symbols to mark the start and the end of the section.  */
+<   for (ps = outsecname; *ps != '\0'; ps++)
+<     if (! isalnum ((unsigned char) *ps) && *ps != '_')
+<       break;
+<   if (*ps == '\0' && config.build_constructors)
+---
+>   if (config.build_constructors)
+920c1003,1011
+<       char *symname;
+---
+>       /* If the name of the section is representable in C, then create
+> 	 symbols to mark the start and the end of the section.  */
+>       for (ps = outsecname; *ps != '\0'; ps++)
+> 	if (! isalnum (*ps) && *ps != '_')
+> 	  break;
+>       if (*ps == '\0')
+> 	{
+> 	  char *symname;
+> 	  etree_type *e_align;
+922,927c1013,1018
+<       symname = (char *) xmalloc (ps - outsecname + sizeof "__start_");
+<       sprintf (symname, "__start_%s", outsecname);
+<       lang_add_assignment (exp_assop ('=', symname,
+< 				      exp_unop (ALIGN_K,
+< 						exp_intop ((bfd_vma) 1
+< 							   << s->alignment_power))));
+---
+> 	  symname = (char *) xmalloc (ps - outsecname + sizeof "__start_");
+> 	  sprintf (symname, "__start_%s", outsecname);
+> 	  e_align = exp_unop (ALIGN_K,
+> 			      exp_intop ((bfd_vma) 1 << s->alignment_power));
+> 	  lang_add_assignment (exp_assop ('=', symname, e_align));
+> 	}
+930,932c1021
+<   if (! link_info.relocateable)
+<     address = NULL;
+<   else
+---
+>   if (link_info.relocateable || (s->flags & (SEC_LOAD | SEC_ALLOC)) == 0)
+933a1023,1024
+>   else
+>     address = NULL;
+935,939c1026,1030
+<   lang_enter_output_section_statement (outsecname, address, 0,
+< 				       (bfd_vma) 0,
+< 				       (etree_type *) NULL,
+< 				       (etree_type *) NULL,
+< 				       (etree_type *) NULL);
+---
+>   os = lang_enter_output_section_statement (outsecname, address, 0,
+> 					    (bfd_vma) 0,
+> 					    (etree_type *) NULL,
+> 					    (etree_type *) NULL,
+> 					    (etree_type *) NULL);
+941d1031
+<   os = lang_output_section_statement_lookup (outsecname);
+945,947c1035,1037
+<     ((bfd_vma) 0, "*default*", (struct lang_output_section_phdr_list *) NULL,
+<      "*default*", (etree_type *)NULL, (etree_type *)NULL);
+<   stat_ptr = &add;
+---
+>     ((bfd_vma) 0, "*default*",
+>      (struct lang_output_section_phdr_list *) NULL, "*default*",
+>      NULL, NULL);
+949c1039
+<   if (*ps == '\0' && config.build_constructors)
+---
+>   if (config.build_constructors && *ps == '\0')
+952a1043,1047
+>       /* lang_leave_ouput_section_statement resets stat_ptr.  Put
+> 	 stat_ptr back where we want it.  */
+>       if (place != NULL)
+> 	stat_ptr = &add;
+> 
+959,962c1054
+<   /* Now stick the new statement list right after PLACE.  */
+<   *add.tail = place->header.next;
+<   place->header.next = add.head;
+< 
+---
+>   /* Restore the global list pointer.  */
+965,966c1057,1059
+<   return true;
+< }
+---
+>   if (place != NULL)
+>     {
+>       asection *snew, **pps;
+968,972c1061
+< static void
+< gld${EMULATION_NAME}_place_section (s)
+<      lang_statement_union_type *s;
+< {
+<   lang_output_section_statement_type *os;
+---
+>       snew = os->bfd_section;
+974,975c1063,1067
+<   if (s->header.type != lang_output_section_statement_enum)
+<     return;
+---
+>       /* Shuffle the bfd section list to make the output file look
+> 	 neater.  This is really only cosmetic.  */
+>       if (place->section == NULL)
+> 	{
+> 	  asection *bfd_section = place->os->bfd_section;
+977c1069,1078
+<   os = &s->output_section_statement;
+---
+> 	  /* If the output statement hasn't been used to place
+> 	     any input sections (and thus doesn't have an output
+> 	     bfd_section), look for the closest prior output statement
+> 	     having an output section.  */
+> 	  if (bfd_section == NULL)
+> 	    bfd_section = output_prev_sec_find (place->os);
+> 
+> 	  if (bfd_section != NULL && bfd_section != snew)
+> 	    place->section = &bfd_section->next;
+> 	}
+979,999c1080,1130
+<   if (strcmp (os->name, hold_section->name) == 0
+<       && os->bfd_section != NULL
+<       && ((hold_section->flags & (SEC_LOAD | SEC_ALLOC))
+< 	  == (os->bfd_section->flags & (SEC_LOAD | SEC_ALLOC))))
+<     hold_use = os;
+< 
+<   if (strcmp (os->name, ".text") == 0)
+<     hold_text = os;
+<   else if (strcmp (os->name, ".rodata") == 0)
+<     hold_rodata = os;
+<   else if (strcmp (os->name, ".data") == 0)
+<     hold_data = os;
+<   else if (strcmp (os->name, ".bss") == 0)
+<     hold_bss = os;
+<   else if (hold_rel == NULL
+< 	   && os->bfd_section != NULL
+< 	   && (os->bfd_section->flags & SEC_ALLOC) != 0
+< 	   && strncmp (os->name, ".rel", 4) == 0)
+<     hold_rel = os;
+<   else if (strcmp (os->name, ".interp") == 0)
+<     hold_interp = os;
+---
+>       if (place->section != NULL)
+> 	{
+> 	  /*  Unlink the section.  */
+> 	  for (pps = &output_bfd->sections; *pps != snew; pps = &(*pps)->next)
+> 	    ;
+> 	  *pps = snew->next;
+> 
+> 	  /* Now tack it on to the "place->os" section list.  */
+> 	  snew->next = *place->section;
+> 	  *place->section = snew;
+> 	}
+> 
+>       /* Save the end of this list.  Further ophans of this type will
+> 	 follow the one we've just added.  */
+>       place->section = &snew->next;
+> 
+>       /* The following is non-cosmetic.  We try to put the output
+> 	 statements in some sort of reasonable order here, because
+> 	 they determine the final load addresses of the orphan
+> 	 sections.  In addition, placing output statements in the
+> 	 wrong order may require extra segments.  For instance,
+> 	 given a typical situation of all read-only sections placed
+> 	 in one segment and following that a segment containing all
+> 	 the read-write sections, we wouldn't want to place an orphan
+> 	 read/write section before or amongst the read-only ones.  */
+>       if (add.head != NULL)
+> 	{
+> 	  if (place->stmt == NULL)
+> 	    {
+> 	      /* Put the new statement list right at the head.  */
+> 	      *add.tail = place->os->header.next;
+> 	      place->os->header.next = add.head;
+> 	    }
+> 	  else
+> 	    {
+> 	      /* Put it after the last orphan statement we added.  */
+> 	      *add.tail = *place->stmt;
+> 	      *place->stmt = add.head;
+> 	    }
+> 
+> 	  /* Fix the global list pointer if we happened to tack our
+> 	     new list at the tail.  */
+> 	  if (*old->tail == add.head)
+> 	    old->tail = add.tail;
+> 
+> 	  /* Save the end of this list.  */
+> 	  place->stmt = add.tail;
+> 	}
+>     }
+> 
+>   return true;
+Index: newlib/ChangeLog
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/newlib/ChangeLog,v
+retrieving revision 1.874.2.5.2.6
+retrieving revision 1.874.2.5.2.7
+diff -r1.874.2.5.2.6 -r1.874.2.5.2.7
+0a1,5
+> 2002-01-26  Nick Clifton  <nickc@cambridge.redhat.com>
+> 
+> 	* libc/machine/xscale/memset.c: Special case handling for very
+> 	small lengths.
+> 
+Index: newlib/libc/machine/xscale/memset.c
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/newlib/libc/machine/xscale/memset.c,v
+retrieving revision 1.1.2.1
+retrieving revision 1.1.2.1.2.1
+diff -r1.1.2.1 -r1.1.2.1.2.1
+26a27,33
+> # At this point we know that %2 == len == -1 (since the SUB has already taken
+> # place).  If we fall through to the 1: label (as the code used to do), the
+> # CMP will detect this negative value and branch to the 2: label.  This will
+> # test %2 again, but this time against 0.  The test will fail and the loop
+> # at 2: will go on for (almost) ever.  Hence the explicit branch to the end
+> # of the hand written assembly code.
+> 	b       4f
+66c73
+< 	beq	1f
+---
+> 	beq	4f
+72c79
+< 1:"
+---
+> 4:"
+Index: sim/arm/ChangeLog
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/sim/arm/ChangeLog,v
+retrieving revision 1.96.2.48.2.36
+retrieving revision 1.96.2.48.2.40
+diff -r1.96.2.48.2.36 -r1.96.2.48.2.40
+0a1,23
+> 2002-01-22  Nick Clifton  <nickc@cambridge.redhat.com>
+> 
+> 	* armemu.c: Fix bad calls to CPRead().
+> 	* arminit: Fix bad calls to CPRead().
+> 
+> 	* armcopro.c: Remove MMU support.
+> 
+> 2001-10-18  Nick Clifton  <nickc@cambridge.redhat.com>
+> 
+> 	* armemu.h (CP_ACCESS_ALLOWED): New macro.
+> 	Fix multiline macros to work inside if statements.
+> 	* armcopro.c (read_cp14_reg): Make static.
+> 	(write_cp14_reg): Make static.
+> 	(check_cp13_access): Use CP_ACCESS_ALLOWED macro.
+> 	* armsupp.c (ARMul_LDC): Check CP_ACCESS_ALLOWED.
+> 	(ARMul_STC): Check CP_ACCESS_ALLOWED.
+> 	(ARMul_MCR): Check CP_ACCESS_ALLOWED.
+> 	(ARMul_MRC): Check CP_ACCESS_ALLOWED.
+> 	(ARMul_CDP): Check CP_ACCESS_ALLOWED.
+> 	* armemu.c (MCRR): Check CP_ACCESS_ALLOWED.  Test Rd and Rn not
+> 	equal to 15.
+> 	(MRRC): Check CP_ACCESS_ALLOWED.  Test Rd and Rn not equal to 15.
+> 	
+Index: sim/arm/armcopro.c
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/sim/arm/armcopro.c,v
+retrieving revision 1.5.2.7.2.4
+retrieving revision 1.5.2.7.2.6
+diff -r1.5.2.7.2.4 -r1.5.2.7.2.6
+35a36,37
+> static ARMword read_cp14_reg (unsigned);
+> static void write_cp14_reg (unsigned, ARMword);
+86c88
+<   /* Opcode_1should be zero.  */
+---
+>   /* Opcode_1 should be zero.  */
+199c201,205
+< write_cp15_reg (ARMul_State * state, unsigned reg, unsigned opcode_2, unsigned CRm, ARMword value)
+---
+> write_cp15_reg (ARMul_State * state,
+> 		unsigned reg,
+> 		unsigned opcode_2,
+> 		unsigned CRm,
+> 		ARMword value)
+234c240
+<           /* Change the endianness if necessary */
+---
+>           /* Change the endianness if necessary.  */
+279,280c285,286
+< 	  /* All bits can be written.  Which register is accessed is
+< 	     dependent upon CRm.  */
+---
+> 	  /* All bits can be written.  Which register
+> 	     is accessed is dependent upon CRm.  */
+432,433c438,439
+< 		    unsigned      reg,
+< 		    ARMword       value)
+---
+> 		       unsigned      reg,
+> 		       ARMword       value)
+499a506
+> 
+501c508
+< XScale_set_fsr_far(ARMul_State * state, ARMword fsr, ARMword far)
+---
+> XScale_set_fsr_far (ARMul_State * state, ARMword fsr, ARMword far)
+510a518
+> 
+573,575c581,583
+<   /* Do not allow access to these register if bit 13 of coprocessor
+<      15's register 15 is zero.  */
+<   if ((XScale_cp15_opcode_2_is_0_Regs[15] & (1 << 13)) == 0)
+---
+>   /* Do not allow access to these register if bit
+>      13 of coprocessor 15's register 15 is zero.  */
+>   if (! CP_ACCESS_ALLOWED (13))
+823c831
+< void
+---
+> static void
+887c895
+< ARMword
+---
+> static ARMword
+987,1100d994
+< /* Here's ARMulator's MMU definition.  A few things to note:
+<    1) it has eight registers, but only two are defined.
+<    2) you can only access its registers with MCR and MRC.
+<    3) MMU Register 0 (ID) returns 0x41440110
+<    4) Register 1 only has 4 bits defined.  Bits 0 to 3 are unused, bit 4
+<       controls 32/26 bit program space, bit 5 controls 32/26 bit data space,
+<       bit 6 controls late abort timimg and bit 7 controls big/little endian.  */
+< 
+< static ARMword MMUReg[8];
+< 
+< static unsigned
+< MMUInit (ARMul_State * state)
+< {
+<   MMUReg[1] = state->prog32Sig << 4 |
+<     state->data32Sig << 5 | state->lateabtSig << 6 | state->bigendSig << 7;
+<   
+<   ARMul_ConsolePrint (state, ", MMU present");
+<   
+<   return TRUE;
+< }
+< 
+< static unsigned
+< MMUMRC (ARMul_State * state ATTRIBUTE_UNUSED,
+< 	unsigned      type ATTRIBUTE_UNUSED,
+< 	ARMword       instr,
+< 	ARMword *     value)
+< {
+<   int reg = BITS (16, 19) & 7;
+< 
+<   if (reg == 0)
+<     *value = 0x41440110;
+<   else
+<     *value = MMUReg[reg];
+<   
+<   return ARMul_DONE;
+< }
+< 
+< static unsigned
+< MMUMCR (ARMul_State * state,
+< 	unsigned      type ATTRIBUTE_UNUSED,
+< 	ARMword       instr,
+< 	ARMword       value)
+< {
+<   int reg = BITS (16, 19) & 7;
+< 
+<   MMUReg[reg] = value;
+< 
+<   if (reg == 1)
+<     {
+<       ARMword p,d,l,b;
+< 
+<       p = state->prog32Sig;
+<       d = state->data32Sig;
+<       l = state->lateabtSig;
+<       b = state->bigendSig;
+<       
+<       state->prog32Sig  = value >> 4 & 1;
+<       state->data32Sig  = value >> 5 & 1;
+<       state->lateabtSig = value >> 6 & 1;
+<       state->bigendSig  = value >> 7 & 1;
+< 
+<       if (   p != state->prog32Sig
+< 	  || d != state->data32Sig
+< 	  || l != state->lateabtSig
+< 	  || b != state->bigendSig)
+< 	/* Force ARMulator to notice these now.  */
+< 	state->Emulate = CHANGEMODE;
+<     }
+< 
+<   return ARMul_DONE;
+< }
+< 
+< static unsigned
+< MMURead (ARMul_State * state ATTRIBUTE_UNUSED, unsigned reg, ARMword * value)
+< {
+<   if (reg == 0)
+<     *value = 0x41440110;
+<   else if (reg < 8)
+<     *value = MMUReg[reg];
+<   
+<   return TRUE;
+< }
+< 
+< static unsigned
+< MMUWrite (ARMul_State * state, unsigned reg, ARMword value)
+< {
+<   if (reg < 8)
+<     MMUReg[reg] = value;
+< 
+<   if (reg == 1)
+<     {
+<       ARMword p,d,l,b;
+< 
+<       p = state->prog32Sig;
+<       d = state->data32Sig;
+<       l = state->lateabtSig;
+<       b = state->bigendSig;
+<       
+<       state->prog32Sig  = value >> 4 & 1;
+<       state->data32Sig  = value >> 5 & 1;
+<       state->lateabtSig = value >> 6 & 1;
+<       state->bigendSig  = value >> 7 & 1;
+<       
+<       if (   p != state->prog32Sig
+< 	  || d != state->data32Sig
+< 	  || l != state->lateabtSig
+< 	  || b != state->bigendSig)
+< 	/* Force ARMulator to notice these now.  */	
+< 	state->Emulate = CHANGEMODE;
+<     }
+< 
+<   return TRUE;
+< }
+< 
+1314,1316d1207
+<   ARMul_CoProAttach (state, 15, MMUInit, NULL,
+< 		     NULL, NULL, MMUMRC, MMUMCR, NULL, MMURead, MMUWrite);
+< 
+Index: sim/arm/armemu.c
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/sim/arm/armemu.c,v
+retrieving revision 1.17.2.29.2.17
+retrieving revision 1.17.2.29.2.20
+diff -r1.17.2.29.2.17 -r1.17.2.29.2.20
+93c93
+<   if ((read_cp15_reg (1,0,0) & 2) && ((address & align) != 0))
+---
+>   if ((read_cp15_reg (1, 0, 0) & 2) && ((address & align) != 0))
+562c562,564
+< 	  else if ((instr & 0xFC70F000) == 0xF450F000)
+---
+> 	  /* The PLD instruction is ignored in the sim.  Do not treat it
+> 	     as undefined.  */
+> 	  else if ((instr & 0xFC70F000) != 0xF450F000)
+564,569c566,567
+< 	      /* The PLD instruction.  Ignored.  */
+< 	      goto donext;
+< 	    }
+< 	  else
+< 	    {
+< 	      /* UNDEFINED in v5, UNPREDICTABLE in v3, v4, non executed in v1, v2.  */
+---
+> 	      /* UNDEFINED in v5, UNPREDICTABLE in v3, v4,
+> 		 non executed in v1, v2.  */
+572,574c570,571
+< 	    
+< 	  temp = FALSE;
+< 	  break;
+---
+> 	  goto donext;
+> 
+621a619
+> 	int ok;
+623c621
+<         state->CPRead[14] (state, 0, &cp14r0);
+---
+>         ok = state->CPRead[14] (state, 0, &cp14r0);
+625c623
+<         if (cp14r0 && ARMul_CP14_R0_ENABLE)
+---
+> 	if (ok && (cp14r0 & ARMul_CP14_R0_ENABLE))
+632c630
+< 	    if (cp14r0 && ARMul_CP14_R0_CCD)
+---
+> 	    if (cp14r0 & ARMul_CP14_R0_CCD)
+659c657
+< 		cp14r1 = state->CPRead[14] (state, 1, 0);
+---
+> 		ok = state->CPRead[14] (state, 1, & cp14r1);
+662c660
+< 		while (newcycles)
+---
+> 		while (ok && newcycles)
+678,679c676,679
+< 		    if (state->CPRead[13] (state, 8, 0)
+< 		      && ARMul_CP13_R8_PMUS)
+---
+> 		    ARMword temp;
+> 
+> 		    if (state->CPRead[13] (state, 8, & temp)
+> 			&& (temp & ARMul_CP13_R8_PMUS))
+3243c3243,3244
+< 	      if (BITS (4, 7) != 0x00)
+---
+> 	      /* Reading from R15 is UNPREDICTABLE.  */
+> 	      if (BITS (12, 15) == 15 || BITS (16, 19) == 15)
+3245,3250c3246,3256
+< 
+< 	      if (BITS (8, 11) != 0x00)
+< 		ARMul_UndefInstr (state, instr); /* Not CP0.  */
+< 
+< 	      /* XScale MAR insn.  Move two registers into accumulator.  */
+< 	      if (BITS (0, 3) == 0x00)
+---
+> 	      /* The XScale only supports an opcode of 0.  */
+> 	      else if (BITS (4, 7) != 0x00)
+> 		ARMul_UndefInstr (state, instr);
+> 	      /* XScale only supports double word
+> 		 writes to the accumulators in CP0.  */
+> 	      else if (CPNum != 0x00)
+> 		ARMul_UndefInstr (state, instr);
+> 	      /* Is access to coprocessor 0 allowed ?  */
+> 	      else if (! CP_ACCESS_ALLOWED (CPNum))
+> 		ARMul_UndefInstr (state, instr);
+> 	      else if (BITS (0, 3) == 0x00)
+3251a3258
+> 		  /* XScale MAR insn.  Move two registers into accumulator.  */
+3254d3260
+< 		  break;
+3256c3262,3264
+< 	      /* Access to any other acc is unpredicatable.  */
+---
+> 	      else
+> 		/* Access to any other acc is UNPREDICATABLE.  */
+> 		ARMul_UndefInstr (state, instr);
+3264c3272,3282
+< 	      if (BITS (4, 7) != 0x00)
+---
+> 	      /* Writes to R15 are UNPREDICATABLE.  */
+> 	      if (DESTReg == 15 || LHSReg == 15)
+> 		ARMul_UndefInstr (state, instr);
+> 	      /* XScale only supports an opcode of 0.  */
+> 	      else if (BITS (4, 7) != 0x00)
+> 		ARMul_UndefInstr (state, instr);
+> 	      /* XScale only supports double word reads from CP0.  */
+> 	      else if (CPNum != 0x00)
+> 		ARMul_UndefInstr (state, instr);
+> 	      /* Is access to CP0 allowed ?  */
+> 	      else if (! CP_ACCESS_ALLOWED (CPNum))
+3266,3269d3283
+< 
+< 	      if (BITS (8, 11) != 0x00)
+< 		ARMul_UndefInstr (state, instr); /* Not CP0.  */
+< 
+3271c3285
+< 	      if (BITS (0, 3) == 0x00)
+---
+> 	      else if (BITS (0, 3) == 0x00)
+3273a3288
+> 
+3280c3295,3297
+< 	      /* Access to any other acc is unpredicatable.  */
+---
+> 	      else
+> 		/* Access to any other acc is UNPREDICATABLE.  */
+> 		ARMul_UndefInstr (state, instr);
+3378a3396,3400
+> 	      if (! CP_ACCESS_ALLOWED (CPNum))
+> 		{
+> 		  ARMul_UndefInstr (state, instr);
+> 		  break;
+> 		}
+Index: sim/arm/armemu.h
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/sim/arm/armemu.h,v
+retrieving revision 1.7.2.8.2.3
+retrieving revision 1.7.2.8.2.5
+diff -r1.7.2.8.2.3 -r1.7.2.8.2.5
+211,214c211,219
+< #define INTERNALABORT(address) if (address < VECTORS) \
+<                                   state->Aborted = ARMul_DataAbortV ; \
+<                                else \
+<                                   state->Aborted = ARMul_AddrExceptnV ;
+---
+> #define INTERNALABORT(address)			\
+>   do						\
+>     {						\
+>       if (address < VECTORS) 			\
+> 	state->Aborted = ARMul_DataAbortV;	\
+>       else					\
+> 	state->Aborted = ARMul_AddrExceptnV;	\
+>     }						\
+>   while (0)
+219,222c224,233
+< #define TAKEABORT if (state->Aborted == ARMul_AddrExceptnV) \
+<                      ARMul_Abort(state,ARMul_AddrExceptnV) ; \
+<                   else \
+<                      ARMul_Abort(state,ARMul_DataAbortV)
+---
+> #define TAKEABORT					\
+>   do							\
+>     {							\
+>       if (state->Aborted == ARMul_AddrExceptnV) 	\
+> 	ARMul_Abort (state, ARMul_AddrExceptnV);	\
+>       else						\
+> 	ARMul_Abort (state, ARMul_DataAbortV);		\
+>     }							\
+>   while (0)
+> 
+224,229c235,245
+< #define CPTAKEABORT if (!state->Aborted) \
+<                        ARMul_Abort(state,ARMul_UndefinedInstrV) ; \
+<                     else if (state->Aborted == ARMul_AddrExceptnV) \
+<                        ARMul_Abort(state,ARMul_AddrExceptnV) ; \
+<                     else \
+<                        ARMul_Abort(state,ARMul_DataAbortV)
+---
+> #define CPTAKEABORT					\
+>   do							\
+>     {							\
+>       if (!state->Aborted) 				\
+> 	ARMul_Abort (state, ARMul_UndefinedInstrV);	\
+>       else if (state->Aborted == ARMul_AddrExceptnV) 	\
+> 	ARMul_Abort (state, ARMul_AddrExceptnV);	\
+>       else 						\
+> 	ARMul_Abort (state, ARMul_DataAbortV);		\
+>     }							\
+>   while (0)
+335a352,355
+> /* Determine if access to coprocessor CP is permitted.  */
+> #define CP_ACCESS_ALLOWED(CP)                \
+>     (((CP) >= 14) || (read_cp15_reg (15, 0, 1) & (1 << (CP))))
+> 
+341c361
+< #define ROTATER(n,b) (((n)>>(b))|((n)<<(32-(b))))
+---
+> #define ROTATER(n,b) (((n) >> (b)) | ((n) << (32 - (b))))
+481,482d500
+< extern void     write_cp14_reg (unsigned, ARMword);
+< extern ARMword  read_cp14_reg  (unsigned);
+Index: sim/arm/arminit.c
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/sim/arm/arminit.c,v
+retrieving revision 1.5.2.4.2.5
+retrieving revision 1.5.2.4.2.6
+diff -r1.5.2.4.2.5 -r1.5.2.4.2.6
+307c307,308
+<       if (state->CPRead[13](state, 0, 0) & ARMul_CP13_R0_IRQ)
+---
+>       if (! state->CPRead[13] (state, 0, & temp)
+> 	  || (temp & ARMul_CP13_R0_IRQ))
+311c312,313
+<       if (state->CPRead[13](state, 0, 0) & ARMul_CP13_R0_FIQ)
+---
+>       if (! state->CPRead[13] (state, 0, & temp)
+> 	  || (temp & ARMul_CP13_R0_FIQ))
+Index: sim/arm/armsupp.c
+===================================================================
+RCS file: /home/cvs/cvsfiles/devo/sim/arm/armsupp.c,v
+retrieving revision 1.7.2.7.2.1
+retrieving revision 1.7.2.7.2.3
+diff -r1.7.2.7.2.1 -r1.7.2.7.2.3
+568c568
+<   if (ADDREXCEPT (address))
+---
+>   if (! CP_ACCESS_ALLOWED (CPNum))
+570c570,571
+<       INTERNALABORT (address);
+---
+>       ARMul_UndefInstr (state, instr);
+>       return;
+572a574,576
+>   if (ADDREXCEPT (address))
+>     INTERNALABORT (address);
+> 
+584a589
+> 
+595a601
+> 
+601a608
+> 
+603,605c610
+<     {
+<       TAKEABORT;
+<     }
+---
+>     TAKEABORT;
+623c628
+<   if (ADDREXCEPT (address) || VECTORACCESS (address))
+---
+>   if (! CP_ACCESS_ALLOWED (CPNum))
+625c630,631
+<       INTERNALABORT (address);
+---
+>       ARMul_UndefInstr (state, instr);
+>       return;
+627a634,636
+>   if (ADDREXCEPT (address) || VECTORACCESS (address))
+>     INTERNALABORT (address);
+> 
+647,649c656
+<     {
+<       INTERNALABORT (address);
+<     }
+---
+>     INTERNALABORT (address);
+655a663
+> 
+661a670
+> 
+663,665c672
+<     {
+<       TAKEABORT;
+<     }
+---
+>     TAKEABORT;
+676a684,689
+>   if (! CP_ACCESS_ALLOWED (CPNum))
+>     {
+>       ARMul_UndefInstr (state, instr);
+>       return;
+>     }
+> 
+710a724,729
+>   if (! CP_ACCESS_ALLOWED (CPNum))
+>     {
+>       ARMul_UndefInstr (state, instr);
+>       return;
+>     }
+> 
+745a765,775
+>   if (! CP_ACCESS_ALLOWED (CPNum))
+>     {
+>       ARMul_UndefInstr (state, instr);
+>       return;
+>     }
+>   if (! CP_ACCESS_ALLOWED (CPNum))
+>     {
+>       ARMul_UndefInstr (state, instr);
+>       return;
+>     }
+> 

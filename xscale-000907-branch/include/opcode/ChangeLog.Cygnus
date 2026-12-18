@@ -1,0 +1,151 @@
+1999-09-30  Tim Wall <twall@cygnus.com>
+
+        * tic54x.h: add tic54x_unknown_opcode as a separate struct
+
+Sat Sep 18 11:50:10 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h: Make sure new syntax FP loads/stores come first.
+
+1999-09-10  Tim Wall <twall@cygnus.com>
+
+        * tic54x.h: correct lk addressing decoder; clarify field names
+
+Fri Aug 27 23:21:52 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (bb): Add PA2.0 variant now that syntax checking is stricter.
+
+	* hppa.h (sub): Use different argument character for PA2.0 sub
+	completers.
+
+Fri Aug  6 09:53:38 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h: Kill some sanitized code, instead use cleaner code from
+	a net contributor.
+
+1999-07-31  Tim Wall <twall@cygnus.com>
+
+	* tic54x.h: NEW tic54x opcode info
+	
+Thu Jul  1 17:00:33 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (hppa_opcodes): Allow mb/ma completers on ldd/std
+	opcodes with 'L' operand.
+
+Fri May 28 15:26:11 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (pa_opcodes): Add disassembler insns for PA2.0 cmpb/cmpib
+	instructions.
+
+	* hppa.h (pa_opcodes): Also rearrange some PA2.0 opcodes	
+	to make the disassembler happy.
+
+Fri May 28 13:42:08 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (pa_opcodes): Fix mask for "bve" instructions.
+
+Wed May 26 16:56:20 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (pa_opcodes): Add second entry for "cmpb", "cmpib" to
+	be used by the disassembler.
+
+Thu May 13 12:20:52 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (pa_opcodes): Fix mask for strict "dcor" opcode.
+
+	* hppa.h (pa_opcodes): Slightly reorder to make the disassembler
+	happy.  Fix the mask for strict "addi" opcode.
+
+Mon May  3 10:22:25 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (pa_opcodes): Add PA2.0 "b" instructions.
+
+Thu Apr 15 13:37:56 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (struct pa_opcode): Add new field "flags".
+	(FLAGS_STRICT): Define.
+	(pa_opcodes): Add load/store instructions using new PA2.0 syntax.
+	Mark all entries which use the PA2.0 syntax with FLAG_STRICT.
+
+Fri Apr  9 20:20:56 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (rfi, pdtlb, idtlbt, iitlbt, probe, probei): Add PA2.0
+	instructions.
+
+Thu Mar 25 15:57:45 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h: Add PA2.0 multimedia instructions.
+
+Wed Mar 24 13:39:41 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (bve, be): New PA2.0 instructions.
+
+	* hppa.h (cmpib): New PA2.0 instruction.
+
+	* hppa.h (cmpb): New PA2.0 instruction.
+
+Tue Mar 23 11:24:38 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (bb): New PA2.0 instruction.
+
+	* hppa.h (depdi, depd): New PA2.0 instruction.
+
+	* hppa.h (depwi, depw): New PA2.0 instruction.
+
+Mon Mar 22 11:44:15 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (extrd): New PA2.0 instruction.
+
+	* hppa.h (extrw): New PA2.0 instruction.
+
+	* hppa.h (shladd): New PA2.0 instruction.
+
+	* hppa.h (shrpd): New PA2.0 instruction.
+
+	* hppa.h (shrpw): New PA2.0 instruction.
+
+	* hppa.h (subi): New PA2.0 instruction.
+
+Fri Mar 19 10:09:20 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (sub): New PA2.0 instruction.
+
+	* hppa.h (uaddcm): New PA2.0 instruction.
+
+Thu Mar 18 11:13:18 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (dcor, uxor): New PA2.0 instructions.
+
+	* hppa.h (cmpclr, cmpiclr): New PA2.0 instructions.
+
+	* hppa.h (and, or, xor, andcm): New PA2.0 instructions.
+
+	* hppa.h (addi): New PA2.0 instructions.
+
+Thu Mar 18 02:36:32 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (add, clrbts, pushnom, pushbts, mtia): Add new PA2.0
+	instructions.
+
+Fri Jan 15 23:38:50 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (bve): Add new PA2.0 instruction.
+
+	* hppa.h (mtsarcm): Add new PA2.0 instruction.
+
+	* hppa.h: Fix mask for PA2.0 floating point load instructions.
+
+Mon Jan 11 13:38:32 1999  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h (fcmp): Tweak PA2.0 support.
+
+Mon Oct  5 00:21:07 1998  Jeffrey A Law  (law@cygnus.com)
+
+	* hppa.h: Add "fid".
+	Add PA2.0 floating point instructions, including hacked load/store
+	with 14bit offset support.
+
+Fri Oct 24 22:36:20 1997  Ken Raeburn  <raeburn@cygnus.com>
+
+	* mips.h: (OP_{MASK,SH}_{VECBYTE,VECALIGN}): New macros for VR5400
+	support.
+

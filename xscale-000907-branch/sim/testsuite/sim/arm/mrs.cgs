@@ -1,0 +1,16 @@
+# arm testcase for mrs$cond $rd,cpsr
+# mach: all
+
+	.include "testutils.inc"
+
+	start
+
+	.global mrs_c
+mrs_c:
+	mrs pc, cpsr
+
+	.global mrs_s
+mrs_s:
+	mrs pc, spsr
+
+	pass

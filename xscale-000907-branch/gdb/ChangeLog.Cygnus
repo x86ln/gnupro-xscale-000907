@@ -1,0 +1,245 @@
+Mon Feb 21 20:52:21 2000  Andrew Cagney  <cagney@b1.cygnus.com>
+
+	* ChangeLog, MAINTAINERS, Makefile.in, buildsym.c, buildsym.h,
+	configure.in, elfread.c, gdb_proc_service.h, procfs.c,
+	rs6000-tdep.c, sh-tdep.c, target.c, ui-out.c, doc/ChangeLog,
+	doc/Makefile.in, doc/agentexpr.texi,
+	testsuite/gdb.base/break.exp: Merged with GDB repository.
+
+Mon Feb 21 20:47:28 2000  Andrew Cagney  <cagney@b1.cygnus.com>
+
+	* Makefile.in (mi-main.o): Don't compile with -Werror.
+
+2000-02-09  Jason Merrill  <jason@casey.cygnus.com>
+
+	* dwarf2read.c (die_is_declaration): New fn.
+	(read_structure_scope): Use it.
+
+Wed Feb  9 18:59:16 2000  Andrew Cagney  <cagney@b1.cygnus.com>
+
+	* wince.c: Include "gdb_wait.h" instead of <wait.h>
+ 	or <sys/wait.h>.
+
+2000-01-09  Christopher Faylor  <cgf@cygnus.com>
+
+	* configure.tgt: Add arm-wince-pe target.
+	* wince-stub.c (WinMain): Fix winsock initialization.
+	* wince.c: Use dcache to speed up network communication.  Add ARM
+	support.
+	* config/arm/tm-arm.h: Add wince support.
+	* config/arm/arm-wince-pe.mt: New file.
+
+Tue Jan  4 16:46:15 2000  Andrew Cagney  <cagney@b1.cygnus.com>
+
+	* configure.tgt: The file core-ena.c can't be compiled in a
+ 	multi-arch configuration.  Disable when mips64vr4xxx or
+ 	mips64vr5xxx.
+
+Thu Nov 18 18:12:48 1999  Andrew Cagney  <cagney@b1.cygnus.com>
+
+	* wince.c (_initialize_inftarg): Replace strdup with xstrdup.
+
+1999-10-24  Fred Fish  <fnf@cygnus.com>
+
+	* core-cip.c (libbfd.h): Include.
+	(value.h): Include.
+	(gdbthread.h): Include.
+	(symfile.h): Include.
+	(objfiles.h): Include.
+	(MAX_TCB_NAME): Delete.
+	(COREFILE_BASE): Define to 0x80000000.
+	(typedef _int16): Delete.
+	(typedef _int32): Delete.
+	(typedef _uint8): Delete.
+	(typedef _uint16): Delete.
+	(typedef _uint32): Delee
+	(typedef _uint64): Delete.
+	(typedef cisco_uintptr) Delete.
+	(struct core_context): Delete.
+	(typedef taskinfo): Delete.
+	(tcb_nameptr_offset): Delete.
+	(tasks): Delete.
+	(numTasks): Delete.
+	(corefile): Delete.
+	(crash_info_loc): Delete.
+	(NUM_SECTIONS): Define using section_names array.
+	(cmcc_init_offsets): Now takes a "bfd *".
+	(remap_cmcc_memory_addr): Delete function and prototype.
+	(mmap_corefile): Delete function and prototype.
+	(find_registers): Now returns a file_ptr.
+	(addr_to_offset): New function and prototype.
+	(get_seg_info): Now takes "CORE_ADDR *".
+	(cisco_core_file_failing_command): Add prototype.
+	(cisco_core_file_failing_signal): Add prototype.
+	(create_data_sections): Stat corefile and use it's length.
+	(add_cip_tasks): Major rewrite to use BFD instead of mmap.
+	(cmcc_init_offsets): Use BFD instead of mmap'd corefile.
+	(find_registers): Use BFD instead of mmap'd corefile.
+	(cisco_core_file_failing_signal): Returns int, not "char *".
+	(cisco_cip_check_format): Remove calls to mmap_corefile and
+	find_registers.
+	(get_num_segments): Remove use of corefile.map.  Change
+	name_ptr and version_ptr to be CORE_ADDR instead of "char *".
+	(cmcc_get_string): Remove unused variable "size".
+	(get_seg_info): Change offsets parameter to be "CORE_ADDR *".
+	Change version_ptr and section_ptr to be type CORE_ADDR.
+	Use NUM_SECTIONS instead of hardcoded 8.
+	(cmccLoadSegments): Change offsets to be array of CORE_ADDR.
+	Be sure to initialize offsets to zeros prior to each time it
+	is reused.  Use NUM_SECTIONS instead of hardcoded 8.
+	(printLoadMap): Change offsets to array of CORE_ADDR.
+	Initialize offsets to zeros prior to each reuse.
+	Use NUM_SECTIONS instead of hardcoded 8.
+	(_initialize_cisco_cip_core): Returns void, not int.
+	
+1999-10-22  Fred Fish  <fnf@cygnus.com>
+
+	* core-ios.c (_initialize_cisco_ios_core): Remove extern definition.
+	(remote.h): Include, need for remote_cisco_objfile_relocate decl.
+	(CRASH_VERSION): Remove unused define.
+	(validate_cisco_classic_core): Remove unused variables
+	crashinfo_offset, st_core, and status.  Remove call to munmap.
+	Enable printing of crash reason but move to end of function.
+	Fix call to remote_cisco_objfile_relocate, wrong number of args.
+	Remove initialization of corefile.registers and corefile.base.
+	(struct core_context): Remove unneeded struct declaration.
+	(corefile): Remove unneeded struct definition.
+	(mmap_corefile): Remove unneeded function.
+	(cisco_ios_core_sniffer): Remove call to mmap_corefile.
+	(_initialize_cisco_ios_core): Remove unused local variable c.
+
+1999-10-07  Fred Fish  <fnf@cygnus.com>
+
+	* wince.c (handle_load_dll): Call symbol_file_add with
+	OBJF_SHARED in flags bit, rather than 1 in old is_solib arg.
+	* wince.c (handle_load_dll): No longer pass zero for user
+	loaded, now defaults to zero in flags.
+
+Thu Oct  7 18:36:51 1999  Andrew Cagney  <cagney@b1.cygnus.com>
+
+	* core-ios.c (_initialize_cisco_ios_core): Fix function return
+ 	type.  Add extern declaration.
+
+Wed Oct  6 17:15:07 1999  Andrew Cagney  <cagney@b1.cygnus.com>
+
+	* Makefile.in (core-cip.o): For moment, don't try to compile with
+ 	-Werror.  See Makefile.in.
+
+1999-09-30  Fred Fish  <fnf@cygnus.com>
+
+	* wince.c (handle_load_dll): Adjust call to symbol_file_add.  Add
+	section_addrs, zero it.  Use section_addrs to pass text addr.
+
+1999-09-29  Fred Fish  <fnf@cygnus.com>
+
+	* wince.c (child_create_inferior): Replace cast "(CORE_ADDR) - 1"
+	with the more obviously intended expression "(CORE_ADDR) -1".
+
+1999-09-28  Fred Fish  <fnf@cygnus.com>
+
+	* core-cisco.c, cisco.h: Remove obsolete files.
+	* core-cip.c, core-ena.c, core-ios.c: New files.
+
+	* Makefile.in (core-cisco.o): Remove target.
+	(core-cip.o, core-ena.o, core-ios.o): New targets.
+	* configure.in (extra_tdepfiles): Insert into config.status.
+	(TDEPFILES): Add extra_tdepfiles to end of list.
+	* configure: Regenerated.
+	* configure.tgt (i[3456]86-*-elf,i960-*-coff*,m68k-*-aout,
+	mips*-*-elf*,powerpc-*-eabi,sparc64-*-elf*):  Add corelow.o,
+	core-cip.o, core-ena.o, and core-ios.o to extra_tdepfiles.
+
+	* gdbcore.h (fetch_cisco_core_registers): Add prototype.
+	* i386-tdep.c (fetch_cisco_core_registers): New function.
+	* i960-tdep.c (fetch_cisco_core_registers): New function.
+	* m68k-tdep.c (fetch_cisco_core_registers): New function.
+	* mips-tdep.c (fetch_cisco_core_registers): New function.
+	* rs6000-tdep.c (fetch_cisco_core_registers): New function.
+	* sparc-tdep.c (fetch_cisco_core_registers): New function.
+
+Wed Sep 22 16:10:32 1999  Christopher Faylor <cgf@cygnus.com>
+
+	* configure.tgt: Generalize Windows CE target detection.
+	* wince.c (thread_rec): Don't suspend current thread.
+	(handle_output_debug_string): Deal with UNICODE strings.
+	(handle_exceptions): Ignore first chance exceptions.
+	(get_child_debug_event): Record this thread earlier.
+	(wince_initialize): Use defined stub name.
+	(child_create_inferior): Initialize main thread here.
+	* config/sh/sh-pe.mt: Define stub name.
+	* config/mips/mips-pe.mt: Ditto.
+
+Mon Sep 20 17:00:06 1999  Andrew Cagney  <cagney@b1.cygnus.com>
+
+	* core-cisco.c: Include "remote.h".
+	* Makefile.in (core-cisco.o): Add dependency list.
+
+1999-08-15  Fred Fish  <fnf@cygnus.com>
+
+	* core-cisco.c (get_seg_info): Make static.
+
+Wed Aug  4 15:51:35 1999  David Taylor  <taylor@texas.cygnus.com>
+
+	* remote.c (remote_cisco_objfile_relocate): make non static.
+	* core-cisco.c (validate_cisco_ena_core, core_cisco_open):
+	cast arguments to make_cleanup (lint).
+	(validate_cisco_classic_core): call remote_cisco_objfile_relocate
+	instead of objfile_relocate_from_offsets.
+	(myclose): new function.
+	(core_cisco_open): register myclose instead of close with
+	make_cleanup (lint).
+	(core_cisco_ios_get_registers): change &registers to registers.
+
+Wed Jul 14 19:29:11 1999  David Taylor  <taylor@texas.cygnus.com>
+
+	* core-cisco.c, cisco.h: new files, contributed by Cisco.
+
+1999-95-28  Christopher Faylor  <cgf@cygnus.com>
+
+	* wince-stub.c: Remove superfluous SH4 definition.
+	* wince.c: Add remote_add_host flag to control whether
+	host gets tacked on as stub argument.
+	(to_time_t): Rewrite slightly to work around compiler
+	strangeness.
+	(upload_to_device): Use openp to find files on the PATH.
+	(wince_initialize): Call the stub "wince-stub".  Add
+	hostname as stub argument under control of above flag.
+	Improve error message slightly.
+	(undoSStep): New function (under MIPS conditional).
+	(wince_software_single_step): Ditto.
+	(set_upload_type): Don't output options if not invoked
+	from tty.
+	(_initialize_inftarg): Add set/show commands for remote host
+	argument.
+	* config/mips/tm-mips.h: Add Windows CE definitions.
+	* config/mips/mips-pe.mt: New file.
+
+1999-05-21  Christopher Faylor  <cgf@cygnus.com>
+
+	* wince.c: New file.  Communicates with Windows CE device.
+	* wince-stub.c: New file.  "Stub" code for Windows CE device.
+	* wince-stub.h: New file.  Common definitions for CE stub
+	communication.
+	* sh-tdep.c: Add Windows CE register default.
+	* config/sh/sh-pe.mt: New file.
+	* config/sh/tm-sh.h: Add Windows CE defines.
+
+1999-05-17  Christopher Faylor  <cgf@cygnus.com>
+
+	* configure.tgt: Add sh-pe and mips-pe targets
+
+Tue Oct  6 21:35:10 1998  Andrew Cagney  <cagney@b1.cygnus.com>
+
+	* configure.in (--enable-targets): New config option.  Code taken
+ 	from ../opcode/configure.in.
+	(--enable-carp): New config option. Overrides configure.tgt and
+ 	sets gdb_target + gdb_target_cpu to carp. XXX - this is tempoary.
+	* configure: Re-generate.
+
+	* config/carp/carp.mt, config/carp/tm-carp.h: Pseudo configuration
+ 	for carp target. XXX - this is tempoary.
+
+Sun Nov 23 16:23:37 1997  Andrew Cagney  <cagney@b1.cygnus.com>
+
+	* configure.tgt (gdb_target): Treat vr5400 as a vr5000.
+

@@ -1,0 +1,4 @@
+1999-07-31  Tim Wall <twall@tiac.net>
+
+	* dis-asm.h: added octets_per_byte field to disasm_info struct
+

@@ -1,0 +1,7 @@
+Wed Nov 24 15:48:31 1999  Donald Lindsay  <dlindsay@hound.cygnus.com>
+
+	* arm.h (R_ARM_PC25): added new enumeral for StrongARM2
+
+Mon Dec 15 15:07:49 1997  Nick Clifton  <nickc@cygnus.com>
+
+	* m32r.h (E_M32RX_ARCH): New flag for m32rx architecture.

@@ -1,0 +1,112 @@
+2000-03-09  Nick Clifton  <nickc@cygnus.com>
+
+	* libc/machine/xscale/strchr.c (strchr): tell the compiler
+	that r5 and r6 are clobbered as well.
+
+Tue Feb 15 15:20:00 2000  Jeff Johnston <jjohnstn@cygnus.com>
+
+	* NEWLIB-HACK-RULES: Changed to reflect sourceware information.
+
+	* libc/machine/xscale/aclocal.m4: Ditto.
+	* libc/machine/xscale/configure: Ditto.
+1999-12-08  Bernd Schmidt  <bernds@cygnus.co.uk>
+
+	* libc/machine/xscale/Makefile.am (lib_a_SOURCES):
+	Replace assembler files with C versions.
+	* libc/machine/xscale/Makefile.in (lib_a_SOURCES): Likewise.
+	* libc/machine/xscale/sa2mach.h (PRELOADSTR): New macro
+	similar to PRELOAD, but for use in asm statements.
+	* libc/machine/xscale/memchr.S: Delete.
+	* libc/machine/xscale/memcmp.S: Likewise.
+	* libc/machine/xscale/memcpy.S: Likewise.
+	* libc/machine/xscale/memmove.S: Likewise.
+	* libc/machine/xscale/memset.S: Likewise.
+	* libc/machine/xscale/strchr.S: Likewise.
+	* libc/machine/xscale/strcmp.S: Likewise.
+	* libc/machine/xscale/strcpy.S: Likewise.
+	* libc/machine/xscale/strlen.S: Likewise.
+	* libc/machine/xscale/memchr.c: New file.
+	* libc/machine/xscale/memcmp.c: Likewise.
+	* libc/machine/xscale/memcpy.c: Likewise.
+	* libc/machine/xscale/memmove.c: Likewise.
+	* libc/machine/xscale/memset.c: Likewise.
+	* libc/machine/xscale/strchr.c: Likewise.
+	* libc/machine/xscale/strcmp.c: Likewise.
+	* libc/machine/xscale/strcpy.c: Likewise.
+	* libc/machine/xscale/strlen.c: Likewise.
+	
+Fri Dec 03 19:22:00 1999  Ranjith Kumaran <ranjith@cygnus.com>
+
+	* libc/machine/xscale/memchr.S: Added thumb support.
+	* libc/machine/xscale/memcmp.S: Added thumb support.
+	* libc/machine/xscale/memcpy.S: Added thumb support.
+	* libc/machine/xscale/memmove.S: Added thumb support.
+	* libc/machine/xscale/memset.S: Added thumb support.
+	* libc/machine/xscale/strchr.S: Added thumb support.
+	* libc/machine/xscale/strcmp.S: Added thumb support.
+	* libc/machine/xscale/strcpy.S: Added thumb support.
+	* libc/machine/xscale/strlen.S: Added thumb support.
+
+1999-12-03  Nick Clifton  <nickc@cygnus.com>
+
+	* libc/machine/xscale/strlen.S: Rename LDRL insns to LDRD.
+
+1999-12-01  Nick Clifton  <nickc@cygnus.com>
+
+	* libc/machine/xscale/sa2mach.h (PRELOAD): Define iff
+	__XSCALE__ is defined.
+	
+	* libc/machine/xscale/strlen.S: Enable special case code for
+	all v5 architectures. 
+
+Tue Nov 30 2:42:00 1999  Ranjith Kumaran <ranjith@cygnus.com>
+
+	* libc/machine/xscale/strlen.S: Added preloads.
+
+Wed Nov 24 4:55:00 1999  Ranjith Kumaran <ranjith@cygnus.com>
+
+	* libc/machine/xscale/sa2mach.S: New file.
+        * libc/machine/xscale/memchr.S: Added preloads; now uses SYM macro.
+        * libc/machine/xscale/memcmp.S: Ditto.
+        * libc/machine/xscale/memcpy.S: Ditto.
+        * libc/machine/xscale/memmove.S: Ditto.
+        * libc/machine/xscale/memset.S: Ditto.
+        * libc/machine/xscale/strchr.S: Ditto.
+        * libc/machine/xscale/strcmp.S: Ditto.
+        * libc/machine/xscale/strcpy.S: Ditto.
+        * libc/machine/xscale/strlen.S: Ditto.
+
+Fri Nov 19 18:43:00 1999  Ranjith Kumaran <ranjith@cygnus.com>
+
+	* configure.host: Added libc/machine/xscale.
+	* libc/machine/xscale/Makefile.am: New file.
+	* libc/machine/xscale/Makefile.in: New file.
+	* libc/machine/xscale/aclocal.m4: New file.
+	* libc/machine/xscale/configure: New file.
+	* libc/machine/xscale/configure.in: New file.
+	* libc/machine/xscale/memchr.S: New file.
+	* libc/machine/xscale/memcmp.S: New file.
+	* libc/machine/xscale/memcpy.S: New file.
+	* libc/machine/xscale/memmove.S: New file.
+	* libc/machine/xscale/memset.S: New file.
+	* libc/machine/xscale/strchr.S: New file.
+	* libc/machine/xscale/strcmp.S: New file.
+	* libc/machine/xscale/strcpy.S: New file.
+	* libc/machine/xscale/strlen.S: New file.
+
+1999-11-02  Nick Clifton  <nickc@cygnus.com>
+
+	* configure.host: Add support for strongarm-pe target.
+
+1999-07-12  Nick Clifton  <nickc@cygnus.com>
+
+	* configure.host: Add xscale target.
+
+Wed Mar 17 16:35:04 1999  Jeff Johnston  <jjohnstn@cygnus.com>
+
+	* libc/machine/i386/Makefile.am (lib_a_SOURCES): Added missing
+	f_tanf reference.
+	* libc/machine/i386/Makefile.in: Regenerated.
+	* libc/include/machine/fastmath.h: Add definitions for x86
+	fast-math routines.
+
